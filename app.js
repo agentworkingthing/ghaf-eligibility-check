@@ -6,7 +6,10 @@
   const samples = window.GhafSamples;
   const root = document.getElementById("app");
 
-  const state = { lang: null, form: R.emptyForm(), errors: {}, result: null };
+  const C = window.GhafChat;
+  const chatItems = C.buildIndex(data);
+  const state = { lang: null, form: R.emptyForm(), errors: {}, result: null,
+    chat: { open: false, hint: true, msgs: null, topic: null } };
 
   // Tiny element helper: h("p", { class: "x" }, "text", child).
   function h(tag, attrs, ...kids) {
@@ -162,9 +165,11 @@
     root.replaceChildren(
       h("header", { class: "top" },
         h("div", { class: "wrap top-row" }, logo(lang),
-          h("button", { type: "button", class: "btn btn-outline", lang: lang === "en" ? "ar" : "en",
-            "aria-label": `${t.language}: ${t.switchTo}`,
-            onclick: () => { state.lang = lang === "en" ? "ar" : "en"; state.result = null; renderApp(); } }, t.switchTo)),
+          h("div", { class: "top-actions" },
+            h("button", { type: "button", class: "btn btn-primary btn-small", onclick: () => openTalk(null) }, t.talk),
+            h("button", { type: "button", class: "btn btn-outline", lang: lang === "en" ? "ar" : "en",
+              "aria-label": `${t.language}: ${t.switchTo}`,
+              onclick: () => { state.lang = lang === "en" ? "ar" : "en"; state.result = null; state.chat.msgs = null; renderApp(); } }, t.switchTo))),
         h("div", { class: "horizon" })),
       h("main", { class: "wrap stack" },
         h("div", {},
@@ -173,9 +178,91 @@
           h("p", { class: "note" }, t.noAI)),
         h("section", { "aria-labelledby": "samples-h" }, h("h2", { id: "samples-h" }, t.samples), sampleButtons),
         form,
-        h("section", { id: "result", "aria-live": "polite", "aria-label": t.result })));
+        h("section", { id: "result", "aria-live": "polite", "aria-label": t.result })),
+      h("div", { id: "chat", class: "chat-dock" }));
     form.querySelector('button[type="submit"]').id = "check-btn";
     renderResult();
+    renderChat();
+  }
+
+  // ---------- Talk to a person: shows the hand-over summary (CLAUDE.md: question, language, answer with sources, why). ----------
+  function openTalk(ctx) {
+    const lang = state.lang;
+    const t = I.ui[lang];
+    const who = ctx ? ctx.who : t.serviceOfficer;
+    const lines = [
+      [t.handoverWho, who],
+      [t.handoverWhy, ctx ? ctx.why : t.handoverNone],
+      ...(ctx && ctx.question ? [[t.question, ctx.question]] : []),
+      ...(ctx && ctx.answer ? [[t.handoverAnswer, ctx.answer]] : []),
+      ...(ctx && ctx.source ? [[t.source, ctx.source]] : []),
+      [t.handoverLang, lang === "ar" ? "العربية" : "English"],
+    ];
+    const status = h("p", { class: "copy-status", role: "status" });
+    const dlg = h("dialog", { class: "talk", "aria-labelledby": "talk-h", dir: lang === "ar" ? "rtl" : "ltr" },
+      h("h2", { id: "talk-h" }, t.handoverTitle),
+      h("p", {}, t.handoverIntro),
+      h("dl", {}, lines.map(([k, v]) => h("div", { class: "kv" }, h("dt", {}, k), h("dd", {}, v)))),
+      h("p", { class: "note demo-note" }, t.handoverDemo),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: async () => {
+          const text = lines.map(([k, v]) => `${k}: ${v}`).join("\n");
+          try { await navigator.clipboard.writeText(text); status.textContent = t.copied; } catch { status.textContent = ""; }
+        } }, t.copy),
+        h("button", { type: "button", class: "btn btn-outline", onclick: () => dlg.close() }, t.close)),
+      status);
+    const opener = document.activeElement;
+    dlg.addEventListener("close", () => { dlg.remove(); if (opener && opener.isConnected) opener.focus(); });
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
+  // ---------- Rule-based chat (no AI) ----------
+  function renderChat() {
+    const dock = document.getElementById("chat");
+    if (!dock) return;
+    const lang = state.lang;
+    const t = I.ui[lang];
+    const ch = state.chat;
+    if (!ch.msgs) ch.msgs = [{ from: "bot", text: t.chatGreet }];
+    const push = (me, reply) => { ch.msgs.push({ from: "me", text: me }, { from: "bot", text: reply.text, reply, question: me }); ch.topic = null; renderChat(); focusInput(); };
+    const ask = (q) => { if (q.trim()) push(q.trim(), C.answer(q, chatItems, lang)); };
+    const focusInput = () => document.getElementById("chat-q")?.focus();
+
+    const msgEls = ch.msgs.map((m, i) => {
+      const r = m.reply;
+      return h("div", { class: `msg msg-${m.from}` },
+        h("p", {}, m.text),
+        r && r.suggestions ? h("div", { class: "chip-row" }, r.suggestions.map((s) => h("button", { type: "button", class: "mini",
+          onclick: () => { const it = chatItems.find((x) => x.kind === s.kind && x.key === s.key); push(s.label, it ? C.answerItem(it, lang) : C.fallback(lang)); } }, s.label))) : null,
+        r && r.handover ? h("button", { type: "button", class: "btn btn-primary btn-small",
+          onclick: () => openTalk({ ...r.handover, answer: r.text, question: m.question }) }, t.talk) : null,
+        r && r.topics ? h("div", {},
+          h("div", { class: "chip-row" }, C.TOPICS.map((tp) => h("button", { type: "button", class: "mini", "aria-expanded": ch.topic === `${i}${tp.id}` ? "true" : "false",
+            onclick: () => { ch.topic = ch.topic === `${i}${tp.id}` ? null : `${i}${tp.id}`; renderChat(); } }, tp.label[lang]))),
+          C.TOPICS.filter((tp) => ch.topic === `${i}${tp.id}`).map((tp) => h("div", { class: "topic-qs" },
+            tp.qs.map((x) => h("button", { type: "button", class: "link", onclick: () => ask(x[lang]) }, x[lang]))))) : null);
+    });
+    const log = h("div", { class: "chat-log", role: "log", "aria-live": "polite" }, msgEls);
+    const input = h("input", { id: "chat-q", type: "text", maxlength: "300", autocomplete: "off", "aria-label": t.question });
+    const panel = ch.open ? h("section", { class: "chat-panel", "aria-labelledby": "chat-h", dir: lang === "ar" ? "rtl" : "ltr" },
+      h("div", { class: "chat-head" },
+        h("h2", { id: "chat-h" }, t.chatTitle),
+        h("button", { type: "button", class: "chat-x", "aria-label": t.close, onclick: () => { ch.open = false; renderChat(); document.getElementById("chat-fab")?.focus(); } }, "×")),
+      h("p", { class: "chat-note" }, t.chatNote),
+      log,
+      h("form", { class: "chat-form", onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, h("button", { type: "submit", class: "btn btn-primary btn-small" }, t.send)),
+      h("div", { class: "chat-foot" },
+        h("button", { type: "button", class: "link", onclick: () => { ch.msgs = null; renderChat(); focusInput(); } }, t.clearChat),
+        h("button", { type: "button", class: "link", onclick: () => openTalk(null) }, t.talk))) : null;
+    const hint = !ch.open && ch.hint ? h("div", { class: "chat-hint" },
+      h("button", { type: "button", class: "link", onclick: () => { ch.open = true; ch.hint = false; renderChat(); focusInput(); } }, t.chatGreet),
+      h("button", { type: "button", class: "chat-x", "aria-label": t.close, onclick: () => { ch.hint = false; renderChat(); } }, "×")) : null;
+    const fab = h("button", { type: "button", id: "chat-fab", class: "chat-fab", "aria-label": t.openChat, "aria-expanded": ch.open ? "true" : "false",
+      onclick: () => { ch.open = !ch.open; ch.hint = false; renderChat(); if (ch.open) focusInput(); } },
+      h("span", { html: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' }));
+    dock.replaceChildren(...[panel, hint, fab].filter(Boolean));
+    log.scrollTop = log.scrollHeight;
   }
 
   function onCheck(countryName) {
@@ -221,6 +308,8 @@
           row(t.handover, r.handover),
           row(t.source, r.sources.length ? r.sources.map((s) => s.split(" — ")[0]).join(" · ") : "—", true)),
         h("p", { class: "summary" }, r.summary),
+        r.outcome === "handover" ? h("button", { type: "button", class: "btn btn-primary btn-small",
+          onclick: () => openTalk({ who: r.who, why: r.why, answer: `${r.answer} ${r.nextStep}`, source: r.sources.map((s) => s.split(" — ")[0]).join(" · ") }) }, t.talk) : null,
         r.steps.length || r.personChecks.length
           ? h("details", {},
               h("summary", {}, t.steps),
