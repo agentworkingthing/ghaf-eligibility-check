@@ -59,7 +59,7 @@ main.wrap { padding-top: 2rem; padding-bottom: 3rem; }
 .btn-outline { background: transparent; color: var(--ghaf-green); border-color: var(--ghaf-green); padding: .4rem 1rem; }
 .btn-outline:hover { background: var(--sand); }
 .btn-quiet { background: transparent; color: var(--ghaf-green); text-decoration: underline; padding-inline: .5rem; }
-@media (prefers-reduced-motion: no-preference) { .btn, .sample { transition: background-color .15s, border-color .15s, transform .1s; } .btn:active, .sample:active { transform: scale(.98); } }
+/* Motion lives in the "Motion" block at the end of this file. */
 
 .note { display: inline-block; margin-top: .8rem; padding: .35rem .75rem; border-radius: 999px; background: var(--sand); color: var(--ghaf-green); font-size: .9rem; }
 
@@ -162,3 +162,91 @@ dialog.talk .actions { margin-top: 1rem; }
 main.wrap { padding-bottom: 6rem; }
 
 .footer { text-align: center; font-size: .8rem; color: var(--muted); padding: 1rem; margin: 0; }
+
+/* ================= Motion =================
+   Rules (design-engineering guide): only transform and opacity move; ease-out for things entering;
+   UI motion under 300 ms (the dialog may take a little longer); press feedback on everything you can press;
+   delight only where it is rare (the first screen); nothing repeats on every keystroke.
+   prefers-reduced-motion keeps the fades and drops all movement (end of this block). */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.95); } }
+@keyframes draw { from { transform: scaleX(0); } }
+@keyframes nudge { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+
+/* Press feedback: every pressable thing gives a little under the finger. */
+.btn, .sample, .mini, .chat-fab, .chip-x, .chat-x {
+  transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.btn:active, .sample:active, .mini:active, .chip-x:active, .chat-x:active { transform: scale(0.97); }
+.chat-fab:active { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) {
+  .sample:hover { transform: translateY(-2px); }
+  .sample:hover:active { transform: translateY(-2px) scale(0.97); }
+  .chat-fab:hover { transform: scale(1.05); }
+}
+
+/* First screen (seen once): the mark, the two opening lines and the buttons arrive in a short cascade. */
+.choice > * { animation: rise 420ms var(--ease-out) both; }
+.choice > .logo { animation-name: pop; animation-delay: 0ms; }
+.choice > .opening:nth-of-type(1) { animation-delay: 90ms; }
+.choice > .opening:nth-of-type(2) { animation-delay: 150ms; }
+.choice > .choice-buttons { animation-delay: 230ms; }
+
+/* Entering the main screen after choosing a language (once per language choice, not on every redraw). */
+.entering .top { animation: fade 240ms ease both; }
+.entering .horizon { transform-origin: left center; animation: draw 520ms var(--ease-in-out) 120ms both; }
+[dir="rtl"] .entering .horizon { transform-origin: right center; }
+.entering main > * { animation: rise 280ms var(--ease-out) both; }
+.entering main > :nth-child(2) { animation-delay: 50ms; }
+.entering main > :nth-child(3) { animation-delay: 90ms; }
+.entering main > :nth-child(4) { animation-delay: 120ms; }
+
+/* Sample filled: the form card gives one soft pulse so the change is noticed. */
+@keyframes filled { 0% { box-shadow: 0 0 0 0 rgb(184 137 62 / 0); } 30% { box-shadow: 0 0 0 4px rgb(184 137 62 / .45); } 100% { box-shadow: 0 0 0 0 rgb(184 137 62 / 0); } }
+.form-grid.filled { animation: filled 520ms ease-out; }
+
+/* Errors: the field nudges once, the message fades in. */
+.field.has-error.nudge { animation: nudge 260ms var(--ease-out); }
+.field-error, .form-alert { animation: fade 180ms ease; }
+
+/* Result: the card rises in, then the status pill pops a beat later. */
+.result { animation: rise 260ms var(--ease-out) both; }
+.result .state { animation: pop 220ms var(--ease-out) 90ms both; }
+.result .kv { animation: fade 240ms ease both; }
+.result .kv:nth-child(2) { animation-delay: 40ms; }
+.result .kv:nth-child(3) { animation-delay: 70ms; }
+.result .kv:nth-child(4) { animation-delay: 95ms; }
+details[open] .step { animation: rise 220ms var(--ease-out) both; }
+details[open] .step:nth-of-type(2) { animation-delay: 35ms; }
+details[open] .step:nth-of-type(3) { animation-delay: 60ms; }
+details[open] .step:nth-of-type(4) { animation-delay: 80ms; }
+details[open] .step:nth-of-type(n+5) { animation-delay: 95ms; }
+
+/* Chat: the panel grows out of the button it came from (bottom corner), not from its centre. */
+.chat-panel { transform-origin: bottom right; }
+[dir="rtl"] .chat-panel { transform-origin: bottom left; }
+.chat-panel.opening { animation: pop 200ms var(--ease-out) both; }
+.chat-hint { animation: rise 300ms var(--ease-out) 700ms both; }
+.msg.new { animation: rise 200ms var(--ease-out) both; }
+.msg.new.msg-bot { animation-delay: 60ms; }
+
+/* Talk to a person: a modal, so it stays centred; the backdrop fades. */
+dialog.talk[open] { animation: pop 240ms var(--ease-out); }
+dialog.talk[open]::backdrop { animation: fade 240ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Same moments, no movement: the moving keyframes become plain fades. */
+  @keyframes rise { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; } }
+  @keyframes draw { from { opacity: 0; } }
+  @keyframes nudge { from { opacity: 1; } }
+  .btn:active, .sample:active, .mini:active, .chip-x:active, .chat-x:active, .chat-fab:active,
+  .sample:hover, .sample:hover:active, .chat-fab:hover { transform: none; }
+}

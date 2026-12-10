@@ -11,6 +11,15 @@
   const state = { lang: null, form: R.emptyForm(), errors: {}, result: null,
     chat: { open: false, hint: true, msgs: null, topic: null } };
 
+  // Adds a class that starts a one-off CSS animation, then takes it away so it can play again later.
+  function playOnce(el, cls, ms) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth; // restart the animation if it was already running
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), ms);
+  }
+
   // Tiny element helper: h("p", { class: "x" }, "text", child).
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -64,7 +73,8 @@
     state.lang = lang;
     state.result = null;
     renderApp();
-    document.getElementById("title").focus();
+    playOnce(root, "entering", 800);
+    document.getElementById("title").focus({ preventScroll: true });
   }
 
   // ---------- Main screen ----------
@@ -158,7 +168,7 @@
       h("p", { class: "form-alert", id: "form-alert", role: "alert" }));
 
     const sampleButtons = h("div", { class: "samples" }, samples.map((s) =>
-      h("button", { type: "button", class: "sample", onclick: () => { state.form = s.form(lang); state.errors = {}; state.result = null; renderApp(); document.getElementById("check-btn")?.focus(); } },
+      h("button", { type: "button", class: "sample", onclick: () => { state.form = s.form(lang); state.errors = {}; state.result = null; renderApp(); playOnce(document.querySelector(".form-grid"), "filled", 600); document.getElementById("check-btn")?.focus({ preventScroll: true }); } },
         h("span", { class: "sample-name" }, s.name[lang]),
         h("span", { class: "sample-expect" }, s.expect[lang]))));
 
@@ -229,9 +239,14 @@
     const ask = (q) => { if (q.trim()) push(q.trim(), C.answer(q, chatItems, lang)); };
     const focusInput = () => document.getElementById("chat-q")?.focus();
 
+    // Only messages added since the last draw animate in; the panel only grows in when it was just opened.
+    const seen = ch.seen || 0;
+    const opening = ch.open && !ch.wasOpen;
+    ch.seen = ch.msgs.length;
+    ch.wasOpen = ch.open;
     const msgEls = ch.msgs.map((m, i) => {
       const r = m.reply;
-      return h("div", { class: `msg msg-${m.from}` },
+      return h("div", { class: `msg msg-${m.from}${i >= seen && i > 0 ? " new" : ""}` },
         h("p", {}, m.text),
         r && r.suggestions ? h("div", { class: "chip-row" }, r.suggestions.map((s) => h("button", { type: "button", class: "mini",
           onclick: () => { const it = chatItems.find((x) => x.kind === s.kind && x.key === s.key); push(s.label, it ? C.answerItem(it, lang) : C.fallback(lang)); } }, s.label))) : null,
@@ -245,7 +260,7 @@
     });
     const log = h("div", { class: "chat-log", role: "log", "aria-live": "polite" }, msgEls);
     const input = h("input", { id: "chat-q", type: "text", maxlength: "300", autocomplete: "off", "aria-label": t.question });
-    const panel = ch.open ? h("section", { class: "chat-panel", "aria-labelledby": "chat-h", dir: lang === "ar" ? "rtl" : "ltr" },
+    const panel = ch.open ? h("section", { class: `chat-panel${opening ? " opening" : ""}`, "aria-labelledby": "chat-h", dir: lang === "ar" ? "rtl" : "ltr" },
       h("div", { class: "chat-head" },
         h("h2", { id: "chat-h" }, t.chatTitle),
         h("button", { type: "button", class: "chat-x", "aria-label": t.close, onclick: () => { ch.open = false; renderChat(); document.getElementById("chat-fab")?.focus(); } }, "×")),
@@ -272,6 +287,7 @@
       state.result = null;
       renderApp();
       document.getElementById("form-alert").textContent = t.fixErrors;
+      document.querySelectorAll(".field.has-error").forEach((f) => playOnce(f, "nudge", 300));
       document.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
