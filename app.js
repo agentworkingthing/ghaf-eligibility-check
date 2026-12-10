@@ -65,7 +65,8 @@
         h("p", { class: "opening", lang: "ar", dir: "rtl" }, I.opening.ar),
         h("div", { class: "choice-buttons" },
           h("button", { type: "button", class: "btn btn-primary", onclick: () => choose("en") }, "English"),
-          h("button", { type: "button", class: "btn btn-primary", lang: "ar", onclick: () => choose("ar") }, "العربية"))));
+          h("button", { type: "button", class: "btn btn-primary", lang: "ar", onclick: () => choose("ar") }, "العربية")),
+        h("a", { class: "staff-link", href: "staff.html" }, "Staff sign-in · ", h("span", { lang: "ar" }, "دخول الموظفين"))));
     root.querySelector("button").focus();
   }
 
@@ -208,23 +209,76 @@
       ...(ctx && ctx.source ? [[t.source, ctx.source]] : []),
       [t.handoverLang, lang === "ar" ? "العربية" : "English"],
     ];
-    const status = h("p", { class: "copy-status", role: "status" });
+    // The ticket form: name and e-mail for the reply, and the question. The summary above goes with it.
+    const fld = (id, label, control) => h("div", { class: "field", id: `${id}-field` }, h("label", { for: id }, label), control);
+    const nameIn = h("input", { id: "t-name", type: "text", autocomplete: "name", maxlength: "100" });
+    const emailIn = h("input", { id: "t-email", type: "email", autocomplete: "email", dir: "ltr", maxlength: "200" });
+    const qIn = h("textarea", { id: "t-q", rows: "3", maxlength: "1000" });
+    qIn.value = (ctx && ctx.question) || "";
+    const status = h("p", { class: "form-alert", role: "alert" });
+    const sendBtn = h("button", { type: "submit", class: "btn btn-primary" }, t.sendTicket);
+    const markBad = (input, msg) => {
+      const f = input.closest(".field");
+      f.classList.add("has-error");
+      input.setAttribute("aria-invalid", "true");
+      f.append(h("p", { class: "field-error" }, msg));
+      playOnce(f, "nudge", 300);
+    };
+    const form = h("form", { class: "talk-form", novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      form.querySelectorAll(".field-error").forEach((x) => x.remove());
+      form.querySelectorAll(".has-error").forEach((x) => x.classList.remove("has-error"));
+      form.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
+      status.textContent = "";
+      const name = nameIn.value.trim(), email = emailIn.value.trim(), question = qIn.value.trim();
+      const bad = [];
+      if (!name) bad.push([nameIn, t.badName]);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) bad.push([emailIn, t.badEmail]);
+      if (!question) bad.push([qIn, t.badQuestion]);
+      if (bad.length) { bad.forEach(([i, m]) => markBad(i, m)); bad[0][0].focus(); return; }
+      sendBtn.disabled = true; sendBtn.textContent = t.sending;
+      try {
+        const ref = await window.GhafDB.createTicket({ question, language: lang, name, email,
+          who, why: ctx ? ctx.why : t.handoverNone, answer: ctx && ctx.answer, source: ctx && ctx.source });
+        form.replaceWith(h("div", { class: "sent", role: "status", tabindex: "-1" },
+          h("p", { class: "sent-ref" }, `${t.sent}${ref}`), h("p", {}, t.sentNext),
+          h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-outline", onclick: () => dlg.close() }, t.close))));
+        dlg.querySelector(".sent").focus();
+      } catch (err) {
+        console.error("ticket", err);
+        status.textContent = t.sendFail;
+        sendBtn.disabled = false; sendBtn.textContent = t.sendTicket;
+      }
+    } },
+      fld("t-name", t.yourName, nameIn),
+      fld("t-email", t.yourEmail, emailIn),
+      fld("t-q", t.yourQuestion, qIn),
+      h("p", { class: "muted small" }, t.ticketNote),
+      status,
+      h("div", { class: "actions" }, sendBtn,
+        h("button", { type: "button", class: "btn btn-outline", onclick: () => dlg.close() }, t.close)));
     const dlg = h("dialog", { class: "talk", "aria-labelledby": "talk-h", dir: lang === "ar" ? "rtl" : "ltr" },
       h("h2", { id: "talk-h" }, t.handoverTitle),
       h("p", {}, t.handoverIntro),
       h("dl", {}, lines.map(([k, v]) => h("div", { class: "kv" }, h("dt", {}, k), h("dd", {}, v)))),
-      h("p", { class: "note demo-note" }, t.handoverDemo),
-      h("div", { class: "actions" },
-        h("button", { type: "button", class: "btn btn-primary", onclick: async () => {
-          const text = lines.map(([k, v]) => `${k}: ${v}`).join("\n");
-          try { await navigator.clipboard.writeText(text); status.textContent = t.copied; } catch { status.textContent = ""; }
-        } }, t.copy),
-        h("button", { type: "button", class: "btn btn-outline", onclick: () => dlg.close() }, t.close)),
-      status);
+      form);
     const opener = document.activeElement;
     dlg.addEventListener("close", () => { dlg.remove(); if (opener && opener.isConnected) opener.focus(); });
     document.body.append(dlg);
     dlg.showModal();
+    nameIn.focus();
+  }
+
+  // Saves each finished check for staff (no names or e-mail). A failure never affects the visitor.
+  function saveResult(r) {
+    const f = state.form;
+    const outcome = { pass: "Looks complete", attention: "Needs attention", person: "With a person" }[r.state.tone];
+    window.GhafDB.saveResult({
+      country: f.incorporation || null,
+      industry: (f.industry === R.OTHER ? f.otherIndustry.trim() : f.industry) || null,
+      account: f.accounts.join(", ") || null,
+      outcome, who_decides: r.who || null, reason: r.why || null, language: state.lang,
+    }).catch((err) => console.warn("result not saved", err));
   }
 
   // ---------- Rule-based chat (no AI) ----------
@@ -292,6 +346,7 @@
       return;
     }
     state.result = R.runCheck(state.form, data, state.lang, countryName);
+    saveResult(state.result);
     renderResult();
     const box = document.getElementById("result");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
