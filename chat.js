@@ -210,8 +210,9 @@ window.GhafChat = (function () {
     // Answer the best sure match of each kind; hand-over answers come first.
     const picked = pickPerKind(c);
     if (picked.length) {
-      const replies = picked.map((x) => answerItem(x.item, lang)).sort((a, b) => Number(!a.handover) - Number(!b.handover));
-      return { text: replies.map((r) => r.text).join("\n\n"), handover: replies[0].handover };
+      const replies = picked.map((x) => ({ ...answerItem(x.item, lang), name: x.item.label[lang] })).sort((a, b) => Number(!a.handover) - Number(!b.handover));
+      // names: the table names in the order they appear, so a reworded answer can be checked against them.
+      return { text: replies.map((r) => r.text).join("\n\n"), handover: replies[0].handover, names: replies.map((r) => r.name) };
     }
     return { text: L(lang, "Did you mean…?", "هل المقصود…؟"), suggestions: c.slice(0, 2).map((x) => ({ kind: x.item.kind, key: x.item.key, label: x.item.label[lang] })) };
   }
