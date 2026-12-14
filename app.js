@@ -175,7 +175,7 @@
 
     root.replaceChildren(
       h("header", { class: "top" },
-        h("div", { class: "wrap top-row" }, logo(lang),
+        h("div", { class: "wrap top-row" }, h("a", { href: "./", class: "home-link", "aria-label": lang === "ar" ? "الصفحة الرئيسية لبنك غاف" : "Ghaf Bank home" }, logo(lang)),
           h("div", { class: "top-actions" },
             h("button", { type: "button", class: "btn btn-primary btn-small", onclick: () => openTalk(null) }, t.talk),
             h("button", { type: "button", class: "btn btn-outline", lang: lang === "en" ? "ar" : "en",

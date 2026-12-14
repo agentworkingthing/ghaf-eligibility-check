@@ -3,23 +3,245 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Check early whether Ghaf Bank can open an account for your business. Rule tables only, no AI.">
+  <meta name="description" content="Ghaf Bank (fictional): business banking for companies that pay and get paid across borders. Check early whether Ghaf can open an account for your business.">
   <meta name="robots" content="noindex">
-  <title>Eligibility pre-check | Ghaf Bank</title>
+  <meta name="theme-color" content="#0b1612">
+  <title>Ghaf Bank | Banking for businesses that pay and get paid across borders</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231E4D3B'/%3E%3Cpath d='M22 22a10 8 0 0 1 20 0z' fill='%235E9B6A'/%3E%3Cpath d='M12 29c4-6 10-7 20-7s16 1 20 7z' fill='%23EFE6D2'/%3E%3Crect x='15' y='35' width='34' height='2.6' fill='%23B8893E'/%3E%3Cpath d='M32 29v26M32 46l-8 8M32 46l8 8' stroke='%23EFE6D2' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="landing.css">
 </head>
-<body>
-  <div id="app">
-    <noscript>This pre-check needs JavaScript. / يتطلب هذا التحقق تفعيل JavaScript.</noscript>
-  </div>
-  <p class="footer" lang="en" dir="ltr">Ghaf Bank is a fictional company created for the Hult AI Lab. All data is illustrative.</p>
-  <script src="i18n.js"></script>
-  <script src="data.js"></script>
-  <script src="rules.js"></script>
-  <script src="samples.js"></script>
-  <script src="chat.js"></script>
-  <script src="db.js"></script>
-  <script src="app.js"></script>
+<body class="landing">
+  <a class="skip" href="#main" data-t="skip">Skip to content</a>
+
+  <!-- ============ Navigation ============ -->
+  <header class="nav" id="nav">
+    <a class="brand" href="./" aria-label="Ghaf Bank home">
+      <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path d="M22 20a10 8 0 0 1 20 0z" fill="#5E9B6A"/><path d="M12 27c4-6 10-7 20-7s16 1 20 7z" fill="#EFE6D2"/><rect x="15" y="33" width="34" height="2.6" rx="1.3" fill="#B8893E"/><path d="M32 27v31M32 46l-9 9M32 46l9 9" stroke="#EFE6D2" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
+      <span class="brand-word"><b>ghaf</b> bank</span>
+    </a>
+    <nav aria-label="Main" class="nav-links">
+      <a href="#how" data-t="navHow">How it works</a>
+      <a href="#why" data-t="navWhy">Why Ghaf</a>
+      <a href="#clients" data-t="navClients">Clients</a>
+      <a href="#story" data-t="navStory">Our story</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="lang-btn" id="lang-btn" lang="ar">العربية</button>
+      <a class="nav-staff" href="staff.html" data-t="navStaff">Staff</a>
+      <a class="pill pill-light" href="check.html" data-t="ctaCheck">Start the pre-check<span class="pill-arrow" aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ Hero ============ -->
+    <section class="hero" aria-labelledby="hero-h">
+      <div class="beam" aria-hidden="true"></div>
+      <canvas class="dust" id="dust" aria-hidden="true"></canvas>
+      <div class="floaters" aria-hidden="true">
+        <span style="--x:8%;--y:30%;--d:0s">AED</span><span style="--x:16%;--y:66%;--d:-3s">§3</span>
+        <span style="--x:80%;--y:24%;--d:-1s">USD</span><span style="--x:88%;--y:60%;--d:-5s">72h</span>
+        <span style="--x:24%;--y:80%;--d:-2s">KYC</span><span style="--x:72%;--y:78%;--d:-4s">EUR</span>
+        <span style="--x:12%;--y:46%;--d:-6s">A · B · C · D</span><span style="--x:84%;--y:42%;--d:-7s">درهم</span>
+      </div>
+      <div class="hero-inner">
+        <p class="eyebrow reveal" data-t="heroEyebrow">Business accounts · UAE</p>
+        <h1 id="hero-h" class="hero-title">
+          <span class="line"><span class="word" data-t="heroL1">Banking for businesses</span></span>
+          <span class="line"><span class="word glow" data-t="heroL2">that pay and get paid</span></span>
+          <span class="line"><span class="word" data-t="heroL3">across borders</span></span>
+        </h1>
+        <ul class="hero-points reveal" aria-label="Highlights">
+          <li data-t="hp1">Answers in English or Arabic</li>
+          <li data-t="hp2">Rules you can check</li>
+          <li data-t="hp3">A person always decides</li>
+        </ul>
+        <div class="hero-cta reveal">
+          <a class="pill pill-light pill-lg" href="check.html" data-t="ctaCheck">Start the pre-check<span class="pill-arrow" aria-hidden="true">→</span></a>
+          <a class="pill pill-ghost pill-lg" href="#how" data-t="ctaHow">See how it works</a>
+        </div>
+      </div>
+      <p class="scroll-hint" aria-hidden="true"><span data-t="scroll">Scroll to explore</span> ↓</p>
+    </section>
+
+    <!-- ============ Sliding currencies (moves with scroll) ============ -->
+    <section class="marquee-sec" aria-label="Currencies">
+      <p class="mega" data-scrub-x="-35"><span class="mega-inner" data-t="mega">Hold AED · USD · EUR · GBP · SAR · INR · CNY in one business account ·</span></p>
+      <p class="mega-note" data-t="megaNote">Currencies a Business account can hold (Doc01 §1.3).</p>
+    </section>
+
+    <!-- ============ Roots: split with the glowing mark ============ -->
+    <section class="roots" aria-labelledby="roots-h">
+      <div class="roots-art" aria-hidden="true">
+        <svg viewBox="0 0 240 240" class="mark-glow">
+          <defs>
+            <radialGradient id="g1" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#5E9B6A" stop-opacity=".55"/><stop offset="1" stop-color="#5E9B6A" stop-opacity="0"/></radialGradient>
+            <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EFE6D2" stop-opacity=".9"/><stop offset="1" stop-color="#EFE6D2" stop-opacity=".25"/></linearGradient>
+          </defs>
+          <circle cx="120" cy="110" r="110" fill="url(#g1)"/>
+          <g class="draw">
+            <path d="M82 70a38 30 0 0 1 76 0z" fill="none" stroke="#5E9B6A" stroke-width="2.5"/>
+            <path d="M44 98c14-22 38-28 76-28s62 6 76 28z" fill="none" stroke="url(#glass)" stroke-width="2.5"/>
+            <path d="M56 122h128" stroke="#B8893E" stroke-width="3" stroke-linecap="round"/>
+            <path d="M120 98v120M120 170l-34 34M120 170l34 34" stroke="url(#glass)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          </g>
+          <g class="nodes"><circle cx="86" cy="204" r="3"/><circle cx="154" cy="204" r="3"/><circle cx="120" cy="218" r="3"/><circle cx="56" cy="122" r="2.5"/><circle cx="184" cy="122" r="2.5"/></g>
+        </svg>
+        <p class="roots-title" data-t="rootsArt">Build the roots first, then grow.</p>
+      </div>
+      <div class="roots-copy">
+        <p class="tag" data-t="rootsTag">What is the pre-check?</p>
+        <h2 id="roots-h" class="h2" data-t="rootsH">Know where you stand before you apply.</h2>
+        <p class="reveal" data-t="rootsP1">The pre-check looks up your country, industry, account and documents in Ghaf's four rule tables, and tells you the result in plain words, with the source of every rule.</p>
+        <p class="reveal dim" data-t="rootsP2">When the answer needs a person, it says who decides and why. It never approves or rejects: a compliance officer does.</p>
+      </div>
+    </section>
+
+    <!-- ============ Repeated line with the gold horizon ============ -->
+    <section class="repeat" aria-labelledby="repeat-h">
+      <div class="repeat-copy">
+        <h2 id="repeat-h" class="h3" data-t="repeatH">Ask once. Send the right document the first time.</h2>
+        <a class="pill pill-light" href="check.html" data-t="ctaCheck">Start the pre-check<span class="pill-arrow" aria-hidden="true">→</span></a>
+      </div>
+      <div class="repeat-stack" aria-hidden="true">
+        <span data-t="rtft">Right the first time</span><span data-t="rtft">Right the first time</span><span data-t="rtft">Right the first time</span><span data-t="rtft">Right the first time</span><span data-t="rtft">Right the first time</span>
+        <i class="horizon-line"></i>
+      </div>
+    </section>
+
+    <!-- ============ How it works: pinned steps ============ -->
+    <section class="how" id="how" aria-labelledby="how-h">
+      <div class="how-sticky">
+        <header class="sec-head">
+          <h2 id="how-h" class="h2" data-t="howH">How does it work?</h2>
+          <p class="dim" data-t="howSub">Three steps from question to open account.</p>
+        </header>
+        <div class="how-stage">
+          <div class="phone" aria-hidden="true">
+            <div class="phone-top"><span class="dot"></span><span data-t="phoneTitle">Pre-check</span></div>
+            <div class="phone-screen">
+              <div class="ph-step" data-step="0">
+                <p class="ph-label" data-t="ph0l">Country of incorporation</p><p class="ph-value">United Arab Emirates</p>
+                <p class="ph-label" data-t="ph0i">Industry</p><p class="ph-value" data-t="ph0iv">General trading</p>
+                <p class="ph-label" data-t="ph0a">Account wanted</p><p class="ph-value" data-t="ph0av">Business account</p>
+              </div>
+              <div class="ph-step" data-step="1">
+                <p class="ph-label" data-t="ph1l">Document to check</p><p class="ph-value" data-t="ph1v">Trade license</p>
+                <p class="ph-chip ok" data-t="ph1a">✓ 30+ days before expiry</p><p class="ph-chip ok" data-t="ph1b">✓ Readable · valid · current</p><p class="ph-chip" data-t="ph1c">… right document: a person checks</p>
+              </div>
+              <div class="ph-step" data-step="2">
+                <p class="ph-big">72h</p><p class="ph-label" data-t="ph2l">from a complete file to an open account</p><p class="ph-chip ok" data-t="ph2a">✓ Looks complete</p>
+              </div>
+            </div>
+          </div>
+          <ol class="steps">
+            <li class="step" data-step="0"><span class="step-n">01</span><h3 data-t="s1h">Pre-check</h3><p data-t="s1p">Answer a few questions. The rule tables show early whether Ghaf can open an account for your business, and who decides if a person must.</p></li>
+            <li class="step" data-step="1"><span class="step-n">02</span><h3 data-t="s2h">The right document, first time</h3><p data-t="s2p">See which documents to send and the four rules each must pass: readable, valid, current, the right document.</p></li>
+            <li class="step" data-step="2"><span class="step-n">03</span><h3 data-t="s3h">Open within 72 hours</h3><p data-t="s3p">Ghaf's standard: an account open within 72 working hours of a complete file (Doc07 §4).</p></li>
+          </ol>
+        </div>
+        <div class="how-progress" aria-hidden="true"><i></i></div>
+      </div>
+    </section>
+
+    <!-- ============ Tilting result card between two words ============ -->
+    <section class="card3d-sec" aria-labelledby="card3d-h">
+      <h2 id="card3d-h" class="visually-hidden" data-t="card3dH">Every result is checked and explained</h2>
+      <div class="split-words" aria-hidden="true"><span class="w-left" data-t="wLeft">Checked</span><span class="w-right" data-t="wRight">Explained</span></div>
+      <div class="tilt" id="tilt">
+        <div class="result-card">
+          <div class="rc-head"><span class="rc-brand"><b>ghaf</b> bank</span><span class="rc-tag" data-t="rcTag">Pre-check result</span></div>
+          <p class="rc-state">✓ <span data-t="rcState">Looks complete</span></p>
+          <dl class="rc-rows">
+            <div><dt data-t="rcCountry">Country</dt><dd data-t="rcCountryV">United Arab Emirates · Group A</dd></div>
+            <div><dt data-t="rcInd">Industry</dt><dd data-t="rcIndV">Standard conditions</dd></div>
+            <div><dt data-t="rcHand">Hand-over</dt><dd data-t="rcHandV">None</dd></div>
+          </dl>
+          <p class="rc-src">eligibility_countries · eligibility_industries · account_rules · document_rules</p>
+          <div class="rc-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="32"/><circle class="arc" cx="40" cy="40" r="32"/></svg><span>4/4</span></div>
+        </div>
+      </div>
+      <p class="card3d-cap dim" data-t="card3dCap">Every answer names the table and the columns it came from.</p>
+    </section>
+
+    <!-- ============ Countdown under the curved horizon ============ -->
+    <section class="planet" aria-labelledby="planet-h">
+      <p class="tag" data-t="planetTag">Our standard</p>
+      <h2 id="planet-h" class="visually-hidden" data-t="planetH">72-hour account opening</h2>
+      <div class="clock" aria-hidden="true">
+        <div><b data-count="72">0</b><span data-t="hours">hours</span></div>
+      </div>
+      <p class="planet-p" data-t="planetP">From a complete file to an open account, counted on working days.</p>
+      <div class="planet-arc" aria-hidden="true"></div>
+    </section>
+
+    <!-- ============ Why Ghaf: bento ============ -->
+    <section class="why" id="why" aria-labelledby="why-h">
+      <header class="sec-head"><h2 id="why-h" class="h2" data-t="whyH">Why businesses choose Ghaf</h2></header>
+      <div class="bento">
+        <article class="b b1 reveal"><div class="b-art art-tables" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3 data-t="b1h">Four rule tables</h3><p data-t="b1p">Countries, industries, accounts and documents. Every answer comes from them, never from a guess.</p></article>
+        <article class="b b2 reveal"><div class="b-art art-lang" aria-hidden="true"><span>Aa</span><span lang="ar">أب</span></div><h3 data-t="b2h">English or Arabic</h3><p data-t="b2p">Choose your language once. Plain words, Western digits, wording that does not assume gender.</p></article>
+        <article class="b b3 reveal"><div class="b-art art-person" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="17" r="8"/><path d="M8 42c3-9 9-13 16-13s13 4 16 13"/></svg></div><h3 data-t="b3h">A person always decides</h3><p data-t="b3p">Higher-risk industries, Kuwait, Group D links: the tool stops and says which officer decides.</p></article>
+        <article class="b b4 reveal"><div class="b-art art-chat" aria-hidden="true"><span></span><span></span><span></span></div><h3 data-t="b4h">Ask in your own words</h3><p data-t="b4p">The chat answers from the same tables and hands you to a person with one click.</p></article>
+      </div>
+    </section>
+
+    <!-- ============ Numbers ============ -->
+    <section class="numbers" aria-labelledby="num-h">
+      <h2 id="num-h" class="visually-hidden" data-t="numH">Ghaf in numbers</h2>
+      <div class="num"><b data-count="204">0</b><span data-t="n1">countries in the rules</span></div>
+      <div class="num"><b data-count="38">0</b><span data-t="n2">industries listed</span></div>
+      <div class="num"><b data-count="16">0</b><span data-t="n3">document rules</span></div>
+      <div class="num"><b data-count="1240" data-suffix="+">0</b><span data-t="n4">businesses pre-checked*</span></div>
+      <p class="fine" data-t="numFine">* Illustrative figure for this fictional demo. The first three come from the rule tables.</p>
+    </section>
+
+    <!-- ============ Clients (invented) ============ -->
+    <section class="clients" id="clients" aria-labelledby="clients-h">
+      <header class="sec-head"><h2 id="clients-h" class="h2" data-t="clientsH">Businesses that bank with us</h2><p class="dim" data-t="clientsSub">Invented companies for this fictional demo.</p></header>
+      <div class="logo-rail" aria-hidden="true"><div class="logo-track" id="logo-track"></div></div>
+      <div class="quotes" id="quotes"></div>
+    </section>
+
+    <!-- ============ Story timeline ============ -->
+    <section class="story" id="story" aria-labelledby="story-h">
+      <header class="sec-head"><h2 id="story-h" class="h2"><span data-t="storyH1">Roots first,</span> <span class="glow" data-t="storyH2">then growth</span></h2></header>
+      <div class="story-grid">
+        <div class="story-copy">
+          <p class="tag" data-t="storyTag">Ghaf story (illustrative)</p>
+          <p class="reveal" data-t="story1">2023 — The idea: a bank for UAE businesses that trade across borders.</p>
+          <p class="reveal" data-t="story2">2024 — The rule tables: countries, industries, accounts and documents, written down once.</p>
+          <p class="reveal" data-t="story3">2025 — The pre-check: answers before an application, in English and Arabic.</p>
+          <p class="reveal" data-t="story4">Today — Right the first time: fewer document requests, faster accounts.</p>
+        </div>
+        <svg class="chart" viewBox="0 0 520 300" aria-hidden="true">
+          <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9B6A" stop-opacity=".35"/><stop offset="1" stop-color="#5E9B6A" stop-opacity="0"/></linearGradient></defs>
+          <g class="grid"></g>
+          <path class="area" d="M30 250 L150 210 L270 150 L390 110 L500 40 L500 270 L30 270Z" fill="url(#fade)"/>
+          <path class="line" d="M30 250 L150 210 L270 150 L390 110 L500 40"/>
+          <g class="pts"><circle cx="30" cy="250" r="5"/><circle cx="150" cy="210" r="5"/><circle cx="270" cy="150" r="5"/><circle cx="390" cy="110" r="5"/><circle cx="500" cy="40" r="6"/></g>
+          <g class="yrs"><text x="30" y="292">2023</text><text x="150" y="292">2024</text><text x="270" y="292">2025</text><text x="390" y="292">2026</text><text x="476" y="292" data-t="today">Today</text></g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ============ Outro ============ -->
+    <section class="outro" aria-labelledby="outro-h">
+      <p class="outro-mega" aria-hidden="true" data-scrub-x="-18"><span data-t="outroMega">Let's grow together · Let's grow together ·</span></p>
+      <h2 id="outro-h" class="h2" data-t="outroH">Find out where you stand today.</h2>
+      <p class="dim" data-t="outroP">The pre-check takes a few minutes and needs no sign-in.</p>
+      <div class="hero-cta"><a class="pill pill-light pill-lg" href="check.html" data-t="ctaCheck">Start the pre-check<span class="pill-arrow" aria-hidden="true">→</span></a><a class="pill pill-ghost pill-lg" href="#how" data-t="ctaHow">See how it works</a></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-grid">
+      <div><span class="brand-word big"><b>ghaf</b> bank</span><p class="dim" data-t="tagline">Banking for businesses that pay and get paid across borders.</p></div>
+      <nav aria-label="Pre-check"><h3 data-t="fPre">Pre-check</h3><a href="check.html" data-t="fStart">Start the pre-check</a><a href="#how" data-t="navHow">How it works</a><a href="staff.html" data-t="navStaff">Staff</a></nav>
+      <nav aria-label="Accounts"><h3 data-t="fAcc">Accounts</h3><span data-t="fBiz">Business account</span><span data-t="fTre">Treasury account</span><span data-t="fCli">Client payments account</span></nav>
+    </div>
+    <p class="fine" data-t="fictional">Ghaf Bank is a fictional company created for the Hult AI Lab. All figures, companies and quotes on this page are illustrative and synthetic.</p>
+  </footer>
+
+  <script src="landing.js"></script>
 </body>
 </html>

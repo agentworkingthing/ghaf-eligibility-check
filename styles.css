@@ -282,3 +282,4 @@ dialog.talk[open]::backdrop { animation: fade 240ms ease; }
   .btn:active, .sample:active, .mini:active, .chip-x:active, .chat-x:active, .chat-fab:active,
   .sample:hover, .sample:hover:active, .chat-fab:hover { transform: none; }
 }
+.home-link { text-decoration: none; border-radius: 8px; }

@@ -60,7 +60,7 @@
     document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
     return h("header", { class: "top" },
       h("div", { class: "wrap top-row" },
-        h("a", { href: "index.html", class: "logo", "aria-label": t().back },
+        h("a", { href: "./", class: "logo", "aria-label": "Ghaf Bank" },
           h("span", { class: "wordmark" }, h("span", { class: "wm-en" }, h("b", {}, "ghaf"), " bank"), h("span", { class: "wm-ar", lang: "ar" }, "بنك الغاف"))),
         h("div", { class: "top-actions" },
           h("button", { type: "button", class: "btn btn-outline", "aria-label": `${t().lang}: ${state.lang === "en" ? "العربية" : "English"}`,
@@ -94,7 +94,7 @@
       h("div", { class: "field" }, h("label", { for: "s-email" }, t().email), email),
       h("div", { class: "field" }, h("label", { for: "s-pw" }, t().password), pw),
       alert, btn,
-      h("a", { href: "index.html", class: "staff-link" }, t().back));
+      h("a", { href: "check.html", class: "staff-link" }, t().back));
     root.replaceChildren(header(false), h("main", { class: "wrap" }, form));
     email.focus();
   }
