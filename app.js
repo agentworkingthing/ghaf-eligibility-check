@@ -289,8 +289,21 @@
     const t = I.ui[lang];
     const ch = state.chat;
     if (!ch.msgs) ch.msgs = [{ from: "bot", text: t.chatGreet }];
-    const push = (me, reply) => { ch.msgs.push({ from: "me", text: me }, { from: "bot", text: reply.text, reply, question: me }); ch.topic = null; renderChat(); focusInput(); };
-    const ask = (q) => { if (q.trim()) push(q.trim(), C.answer(q, chatItems, lang)); };
+    const push = (me, reply) => { const m = { from: "bot", text: reply.text, reply, question: me }; ch.msgs.push({ from: "me", text: me }, m); ch.topic = null; renderChat(); focusInput(); return m; };
+    // The rules answer at once. Pure table answers are then sent (as facts, not the typed question) to Gemini for
+    // friendlier wording; the server only returns it if every strict check passes, otherwise the rule text stays.
+    const ask = (q) => {
+      if (!q.trim()) return;
+      const reply = C.answer(q, chatItems, lang);
+      const m = push(q.trim(), reply);
+      if (!reply.names || !reply.names.length || !window.GhafDB) return;
+      const msgs = ch.msgs;
+      m.wording = true; renderChat();
+      window.GhafDB.word(q.trim(), lang)
+        .then((r) => { if (r && r.ai && r.text) { m.text = r.text; m.ai = true; } })
+        .catch(() => { /* AI busy or offline: the rule answer stays */ })
+        .finally(() => { m.wording = false; if (ch.msgs === msgs) renderChat(); });
+    };
     const focusInput = () => document.getElementById("chat-q")?.focus();
 
     // Only messages added since the last draw animate in; the panel only grows in when it was just opened.
@@ -302,6 +315,7 @@
       const r = m.reply;
       return h("div", { class: `msg msg-${m.from}${i >= seen && i > 0 ? " new" : ""}` },
         h("p", {}, m.text),
+        m.wording ? h("p", { class: "ai-tag ai-working" }, t.aiWorking) : m.ai ? h("p", { class: "ai-tag" }, t.aiTag) : null,
         r && r.suggestions ? h("div", { class: "chip-row" }, r.suggestions.map((s) => h("button", { type: "button", class: "mini",
           onclick: () => { const it = chatItems.find((x) => x.kind === s.kind && x.key === s.key); push(s.label, it ? C.answerItem(it, lang) : C.fallback(lang)); } }, s.label))) : null,
         r && r.handover ? h("button", { type: "button", class: "btn btn-primary btn-small",

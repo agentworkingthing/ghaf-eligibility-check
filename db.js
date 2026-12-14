@@ -66,5 +66,23 @@ window.GhafDB = (function () {
   const tickets = () => authed("/rest/v1/tickets?select=*&order=created_at.desc&limit=200");
   const updateTicket = (id, patch) => authed(`/rest/v1/tickets?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: patch, prefer: "return=minimal" });
 
-  return { saveResult, createTicket, signIn, signOut, session, isOfficer, results, tickets, updateTicket, currentEmail: () => (load() || {}).email };
+  // ---- Gemini through the "assistant" Edge Function (the key stays in Supabase secrets) ----
+  async function assistant(body, token) {
+    const res = await fetch(`${URL}/functions/v1/assistant`, {
+      method: "POST", body: JSON.stringify(body), headers: headers(token), signal: AbortSignal.timeout(45000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(data.error || res.statusText); e.status = res.status; throw e; }
+    return data;
+  }
+  // Customer chat: the rules answer first; this only asks Gemini to reword that answer.
+  const word = (question, lang) => assistant({ action: "word", question, lang });
+  // Staff: a document-request draft built from document_rules.
+  async function draft(request, ticketId, lang) {
+    const s = await session();
+    if (!s) { const e = new Error("signed out"); e.status = 401; throw e; }
+    return assistant({ action: "draft", request, ticketId, lang }, s.access_token);
+  }
+
+  return { saveResult, createTicket, signIn, signOut, session, isOfficer, results, tickets, updateTicket, word, draft, currentEmail: () => (load() || {}).email };
 })();

@@ -169,6 +169,13 @@ th { color: var(--ghaf-green); border-top: 0; white-space: nowrap; }
 .ticket-head select { width: auto; min-height: 36px; }
 .ticket p { margin: 0; overflow-wrap: anywhere; }
 .ticket b { color: var(--ghaf-green); }
+.draft { border: 1px solid rgba(0, 0, 0, .12); border-radius: var(--radius); padding: .5rem .75rem; }
+.draft summary { cursor: pointer; font-weight: 600; color: var(--ghaf-green); }
+.draft-form { display: flex; gap: .5rem; margin-top: .5rem; }
+.draft-form input { flex: 1; min-width: 0; }
+.draft-out { display: grid; gap: .35rem; margin-top: .5rem; }
+.draft-out:empty { display: none; }
+.ticket p.draft-text { white-space: pre-line; background: var(--sand); padding: .6rem .75rem; border-radius: 8px; }
 .empty { color: var(--muted); }
 
 /* Chat */
@@ -185,6 +192,10 @@ th { color: var(--ghaf-green); border-top: 0; white-space: nowrap; }
 .msg { border-radius: 10px; padding: .5rem .7rem; font-size: .93rem; max-width: 90%; overflow-wrap: anywhere; }
 .msg p { margin: 0; white-space: pre-line; }
 .msg-bot { background: #fff; align-self: flex-start; }
+.msg p.ai-tag { margin-top: .4rem; font-size: .75rem; color: var(--muted); }
+.msg p.ai-working { animation: ai-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes ai-pulse { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .msg p.ai-working { animation: none; } }
 .msg-me { background: var(--ghaf-green); color: var(--shade); align-self: flex-end; }
 .msg .btn-small { margin-top: .5rem; }
 .topic-qs { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; margin-top: .4rem; font-size: .88rem; }

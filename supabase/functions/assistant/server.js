@@ -7,34 +7,37 @@
 const DATA = globalThis.GHAF_DATA;
 const C = globalThis.GhafChat;
 const I = globalThis.GhafI18n;
-const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-3-flash-preview", "gemini-2.5-flash"].filter(Boolean);
+const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-latest"].filter(Boolean);
 const MAX_QUESTION = 500, MAX_PER_HOUR = 20, MAX_WORDING = 900, MAX_DRAFT_REQUEST = 500, MAX_DRAFT_TEXT = 1500;
 const ALLOWED_ORIGINS = ["https://agentworkingthing.github.io", "http://localhost:8771", "http://127.0.0.1:8771"];
 
 // ------------------------------------------------------------------ Gemini
-let workingModel = null;
-async function gemini(system, user) {
+// Tries each model in order; a missing, busy (429/503) or slow model falls through to the next one.
+async function gemini(system, user, only) {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) throw new Error("no key");
-  const tryModels = workingModel ? [workingModel] : MODELS;
-  for (const model of tryModels) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
-      }),
-    });
-    if (res.status === 404 || res.status === 400 && !workingModel) { await res.text(); continue; }
-    if (!res.ok) throw new Error(`gemini ${res.status}`);
+  const failed = [];
+  for (const model of only ? [only] : MODELS) {
+    let res;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        signal: AbortSignal.timeout(12000),
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: user }] }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: "low" } },
+        }),
+      });
+    } catch (e) { failed.push(`${model}:${e?.name ?? "error"}`); continue; }
+    if (res.status === 401 || res.status === 403) throw new Error(`gemini key ${res.status}`);
+    if (!res.ok) { const t = (await res.text()).replace(/\s+/g, " ").slice(0, 120); failed.push(`${model}:${res.status} ${t}`); continue; }
     const json = await res.json();
-    workingModel = model;
     const parts = json?.candidates?.[0]?.content?.parts ?? [];
     return { text: parts.filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim(), model };
   }
-  throw new Error("no model available");
+  throw new Error(`no model answered (${failed.join(", ")})`);
 }
 
 // ------------------------------------------------------------------ Customer chat wording (from Lovable assistant.ts)
@@ -112,7 +115,9 @@ async function word(question, lang) {
   const rule = C.answer(question, ITEMS, lang);
   // Only pure table answers are worded; fallbacks, suggestions and price hand-overs stay as written.
   if (!rule.names || !rule.names.length) return { text: rule.text, ai: false };
-  const out = await gemini(WORD_SYSTEM, `LANGUAGE: ${lang === "ar" ? "Arabic" : "English"}\nFACTS:\n${rule.text}`);
+  let out;
+  try { out = await gemini(WORD_SYSTEM, `LANGUAGE: ${lang === "ar" ? "Arabic" : "English"}\nFACTS:\n${rule.text}`); }
+  catch (e) { console.log("wording skipped:", e?.message ?? e); return { text: rule.text, ai: false, why: "busy" }; }
   const problem = wordingProblem(out.text, rule.text, rule.names, ALL_NAMES);
   if (problem) { console.log("wording not used:", problem); return { text: rule.text, ai: false, why: problem }; }
   return { text: out.text, ai: true, model: out.model };
@@ -255,7 +260,9 @@ async function draft(token, request, ticketId, lang) {
   const req = scrubPii(request);
   const facts = pickFacts(req, useLang, ticket);
   if (!facts.docs.length) return { status: 200, body: { text: DRAFT_FALLBACK[useLang], ai: false, lang: useLang, sources: [] } };
-  const out = await gemini(DRAFT_SYSTEM, `FACTS:\n${facts.text}\n\nSTAFF REQUEST: ${req}`);
+  let out;
+  try { out = await gemini(DRAFT_SYSTEM, `FACTS:\n${facts.text}\n\nSTAFF REQUEST: ${req}`); }
+  catch (e) { console.log("draft skipped:", e?.message ?? e); return { status: 503, body: { error: "busy", sources: facts.sources } }; }
   const problem = draftProblem(out.text, facts);
   if (problem) { console.log("draft not used:", problem); return { status: 200, body: { text: DRAFT_FALLBACK[useLang], ai: false, lang: useLang, sources: facts.sources, why: problem } }; }
   return { status: 200, body: { text: out.text, ai: out.text !== DRAFT_FALLBACK[useLang], lang: useLang, sources: facts.sources, model: out.model } };
@@ -301,10 +308,21 @@ Deno.serve(async (req) => {
       const r = await draft(token, request, body.ticketId ?? null, lang);
       return reply(r.status, r.body);
     }
+    if (body.action === "models") {
+      // Names of the Flash models this key can call; never returns the key.
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "" }, signal: AbortSignal.timeout(10000) });
+      const json = await res.json();
+      return reply(200, { status: res.status, models: (json.models ?? []).map((m) => m.name).filter((n) => /flash/.test(n)) });
+    }
     if (body.action === "health") {
       // Says which model answers; never returns the key.
-      const out = await gemini("Reply with the single word OK.", "ping");
-      return reply(200, { ok: true, model: out.model, reply: out.text.slice(0, 20), key: true });
+      const only = /^gemini-[a-z0-9.-]{1,40}$/.test(body.model ?? "") ? body.model : undefined;
+      const t0 = Date.now();
+      let out;
+      try { out = await gemini("Reply with the single word OK.", "ping", only); }
+      catch (e) { return reply(502, { error: String(e?.message ?? e).slice(0, 300), ms: Date.now() - t0 }); }
+      out.ms = Date.now() - t0;
+      return reply(200, { ok: true, model: out.model, reply: out.text.slice(0, 20), ms: out.ms, key: true });
     }
     return reply(400, { error: "unknown action" });
   } catch (e) {
