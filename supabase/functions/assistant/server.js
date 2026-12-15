@@ -383,7 +383,8 @@ async function save(token, body) {
 // Rate limits live in the database (rate_check, service role only), so they hold across every running copy of
 // this function. The visitor is identified by Cloudflare's CF-Connecting-IP, which a caller cannot fake; the first
 // X-Forwarded-For address can be faked, so it is not used. If the check itself fails, the request is refused.
-const LIMITS = { word: [20, 500], save: [60, 1000], draft: [40, 300], health: [20, 60] };
+// Per visitor address and per hour, then the total for everyone. Raised for demo day: a room on campus Wi-Fi shares one address.
+const LIMITS = { word: [200, 500], save: [200, 1000], draft: [100, 300], health: [20, 60] };
 const clientIp = (req) => (req.headers.get("cf-connecting-ip") ?? "").trim() || "unknown";
 async function limited(bucket, req) {
   const [perIp, total] = LIMITS[bucket];
