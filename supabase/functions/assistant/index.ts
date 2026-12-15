@@ -3222,7 +3222,11 @@ window.GhafChat = (function () {
 const DATA = globalThis.GHAF_DATA;
 const C = globalThis.GhafChat;
 const I = globalThis.GhafI18n;
-const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-latest"].filter(Boolean);
+// Free-plan budgets (requests per day): Gemini 3 Flash 20, Gemini 3.1 Flash Lite 500. Chat wording is frequent, so it
+// uses Flash Lite only; staff drafts are rare and longer, so they try Gemini 3 Flash first and fall back to Flash Lite.
+// No other models: a fallback to "latest" aliases spent other models' daily allowances without anyone noticing.
+const CHAT_MODELS = ["gemini-3.1-flash-lite"];
+const DRAFT_MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-3-flash-preview", "gemini-3.1-flash-lite"].filter(Boolean);
 const MAX_QUESTION = 500, MAX_WORDING = 900, MAX_DRAFT_REQUEST = 500, MAX_DRAFT_TEXT = 1500;
 const ALLOWED_ORIGINS = ["https://agentworkingthing.github.io", "http://localhost:8771", "http://127.0.0.1:8771"];
 
@@ -3244,12 +3248,12 @@ async function aiEnabled() {
 }
 
 // Tries each model in order; a missing, busy (429/503) or slow model falls through to the next one.
-async function gemini(system, user, only) {
+async function gemini(system, user, models) {
   if (!(await aiEnabled())) { const e = new Error("ai_off"); e.off = true; throw e; }
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) throw new Error("no key");
   const failed = [];
-  for (const model of only ? [only] : MODELS) {
+  for (const model of models) {
     let res;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -3259,7 +3263,7 @@ async function gemini(system, user, only) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: user }] }],
-          generationConfig: { temperature: 0.2, maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: "low" } },
+          generationConfig: { temperature: 0.2, maxOutputTokens: 4096, ...(/lite/.test(model) ? {} : { thinkingConfig: { thinkingLevel: "low" } }) },
         }),
       });
     } catch (e) { failed.push(`${model}:${e?.name ?? "error"}`); continue; }
@@ -3343,15 +3347,48 @@ function wordingProblem(ai, facts, ownNames, allNames) {
 const ITEMS = C.buildIndex(DATA);
 const ALL_NAMES = ITEMS.flatMap((i) => [i.label.en, i.label.ar]);
 
+// Saved wordings (table ai_wordings, service role only): the same rule answer in the same language is worded once,
+// then reused, so repeat questions cost no Gemini request. Kept in memory too, for this running copy.
+const wordMemo = new Map();
+async function wordKey(lang, text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${lang}\n${text}`));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function service(path, init = {}) {
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  return fetch(`${Deno.env.get("SUPABASE_URL")}${path}`, { ...init, signal: AbortSignal.timeout(4000),
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(init.headers || {}) } });
+}
+async function savedWording(key) {
+  if (wordMemo.has(key)) return wordMemo.get(key);
+  try {
+    const res = await service(`/rest/v1/ai_wordings?select=text,model&key=eq.${key}`);
+    const rows = res.ok ? await res.json() : [];
+    if (rows[0]) { wordMemo.set(key, rows[0]); return rows[0]; }
+  } catch { /* no saved wording: ask Gemini */ }
+  return null;
+}
+async function saveWording(key, lang, text, model) {
+  wordMemo.set(key, { text, model });
+  try { await service("/rest/v1/ai_wordings", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ key, lang, text, model }) }); }
+  catch { /* the memory copy still helps */ }
+}
+
 async function word(question, lang) {
   const rule = C.answer(question, ITEMS, lang);
   // Only pure table answers are worded; fallbacks, suggestions and price hand-overs stay as written.
   if (!rule.names || !rule.names.length) return { text: rule.text, ai: false };
+  if (!(await aiEnabled())) return { text: rule.text, ai: false, why: "off" };
+  const key = await wordKey(lang, rule.text);
+  const saved = await savedWording(key);
+  // A saved wording is checked again before use, so a change to the checks can never let an old one through.
+  if (saved && !wordingProblem(saved.text, rule.text, rule.names, ALL_NAMES)) return { text: saved.text, ai: true, model: saved.model, saved: true };
   let out;
-  try { out = await gemini(WORD_SYSTEM, `LANGUAGE: ${lang === "ar" ? "Arabic" : "English"}\nFACTS:\n${rule.text}`); }
+  try { out = await gemini(WORD_SYSTEM, `LANGUAGE: ${lang === "ar" ? "Arabic" : "English"}\nFACTS:\n${rule.text}`, CHAT_MODELS); }
   catch (e) { console.log("wording skipped:", e?.message ?? e); return { text: rule.text, ai: false, why: e?.off ? "off" : "busy" }; }
   const problem = wordingProblem(out.text, rule.text, rule.names, ALL_NAMES);
   if (problem) { console.log("wording not used:", problem); return { text: rule.text, ai: false, why: problem }; }
+  await saveWording(key, lang, out.text, out.model);
   return { text: out.text, ai: true, model: out.model };
 }
 
@@ -3520,7 +3557,7 @@ async function draft(token, p) {
   let text = DRAFT_FALLBACK[useLang], ai = false, failed = false;
   if (facts.docs.length) {
     try {
-      const out = await gemini(DRAFT_SYSTEM, `FACTS:\n${facts.text}\n\nSTAFF REQUEST: ${req}`);
+      const out = await gemini(DRAFT_SYSTEM, `FACTS:\n${facts.text}\n\nSTAFF REQUEST: ${req}`, DRAFT_MODELS);
       const problem = draftProblem(out.text, facts);
       if (problem) console.log("draft not used:", problem);
       else { text = out.text; ai = out.text !== DRAFT_FALLBACK[useLang]; }
@@ -3667,7 +3704,7 @@ Deno.serve(async (req) => {
       if (await limited("health", req)) return reply(429, { error: "busy" });
       const t0 = Date.now();
       let out;
-      try { out = await gemini("Reply with the single word OK.", "ping"); }
+      try { out = await gemini("Reply with the single word OK.", "ping", CHAT_MODELS); }
       catch (e) { return reply(502, { error: e?.off ? "ai_off" : "ai_failed", ms: Date.now() - t0 }); }
       return reply(200, { ok: true, model: out.model, reply: out.text.slice(0, 20), ms: Date.now() - t0 });
     }
