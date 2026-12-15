@@ -4,10 +4,10 @@
 const GHAF_DEMO = {
   employee: [
     { email: "staffuser@ghafbank.com", role: "staff", password: "" },
-    { email: "", role: "decision_owner", password: "" },
+    { email: "decision@ghafbank.com", role: "decision_owner", password: "" },
   ],
   customer: [
-    { email: "", role: "customer", password: "" },
+    { email: "customer@ghafbank.com", role: "customer", password: "" },
   ],
 };
 (function () {
