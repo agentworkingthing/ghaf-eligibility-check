@@ -43,25 +43,25 @@
 
   // Keyword list for typed industry text: [words typed, row if not licensed, row if licensed].
   const HINTS = [
-    [/casino|gambl|betting|\bbets?\b|lotter|poker|قمار|كازينو|مراهن|يانصيب/, "Gambling, betting and lotteries", "Gambling, betting and lotteries"],
-    [/crypto|bitcoin|virtual asset|\bnft|blockchain|\btokens?\b|عملات رقميه|عملات مشفره|اصول افتراضيه/, "Virtual asset services without a license", "Licensed virtual asset firms"],
-    [/weapon|\barms\b|ammunition|firearm|\bguns?\b|military|اسلحه|ذخيره/, "Weapons, ammunition and military equipment", "Weapons, ammunition and military equipment"],
-    [/cannabis|marijuana|\bweed\b|\bcbd\b|hemp|حشيش|قنب/, "Cannabis and products made from it", "Cannabis and products made from it"],
-    [/adult entertainment|adult content|porn|escort|اباحي/, "Adult entertainment", "Adult entertainment"],
+    [/casin[o0]|kasino|gambl|betting|\bbets?\b|lotter|poker|sportsbook|bookmaker|\bbookie|roulette|blackjack|slot machine|wager|قمار|كازينو|مراهن|يانصيب/, "Gambling, betting and lotteries", "Gambling, betting and lotteries"],
+    [/crypto|bitcoin|\bbtc\b|ethereum|\beth\b|altcoin|\bdefi\b|stable ?coins?|\bweb ?3\b|virtual asset|\bnft|blockchain|\btokens?\b|عملات رقميه|عملات مشفره|اصول افتراضيه/, "Virtual asset services without a license", "Licensed virtual asset firms"],
+    [/weapon|\barms\b|ammunition|\bammo\b|munitions?|firearm|\bguns?\b|military|defen[cs]e (contractor|supplier|manufactur)|اسلحه|ذخيره/, "Weapons, ammunition and military equipment", "Weapons, ammunition and military equipment"],
+    [/cannabis|marijuana|\bweed\b|\bcbd\b|\bthc\b|hemp(?! (clothing|clothes|fabric|textiles?|rope|bags?|apparel|paper))|حشيش|قنب/, "Cannabis and products made from it", "Cannabis and products made from it"],
+    [/adult entertainment|adult content|adult (films?|videos?|movies?|website)|porn|escort|strip club|\bxxx\b|sex shop|onlyfans|cam site|اباحي/, "Adult entertainment", "Adult entertainment"],
     [/gift ?cards?|prepaid cards?|بطاقات الهدايا|بطاقات مدفوعه/, "Resale of prepaid cards and gift cards", "Resale of prepaid cards and gift cards"],
     [/software keys?|game accounts?|steam keys?|game keys?|cd keys?/, "Resale of software keys and online game accounts", "Resale of software keys and online game accounts"],
     [/counterfeit|replica|knock-?off|مقلد/, "Counterfeit goods", "Counterfeit goods"],
-    [/pyramid|multi-?level|\bmlm\b|هرمي/, "Pyramid and multi-level marketing schemes", "Pyramid and multi-level marketing schemes"],
-    [/binary option|trading signal|forex signal/, "Trading schemes sold to the public, such as binary options and paid trading signals", "Trading schemes sold to the public, such as binary options and paid trading signals"],
+    [/pyramid|multi-?level|\bmlm\b|ponzi|network marketing|هرمي/, "Pyramid and multi-level marketing schemes", "Pyramid and multi-level marketing schemes"],
+    [/binary option|trading signal|forex signal|copy trading|social trading|signal group/, "Trading schemes sold to the public, such as binary options and paid trading signals", "Trading schemes sold to the public, such as binary options and paid trading signals"],
     [/wildlife|ivory|exotic animal/, "Trade in protected wildlife and wildlife products", "Trade in protected wildlife and wildlife products"],
     [/shell compan|no business activity/, "Shell companies with no business activity", "Shell companies with no business activity"],
     [/bearer share/, "Companies with bearer shares", "Companies with bearer shares"],
     [/political part(y|ies)|political campaign|election campaign|حزب/, "Political parties and campaign organizations", "Political parties and campaign organizations"],
     [/\bgold\b|silver|platinum|precious|diamond|gemstone|ذهب|فضه|الماس/, "Dealers in gold, precious metals and precious stones", "Dealers in gold, precious metals and precious stones"],
-    [/jewel|watches|watch (dealer|trading|shop|retail)|luxury|مجوهرات|ساعات/, "Dealers in watches, jewelry and other luxury goods", "Dealers in watches, jewelry and other luxury goods"],
-    [/remittance|money exchange|currency exchange|foreign exchange|exchange house|money transfer|hawala|صراف|حواله|تحويل الاموال/, "Money exchange, remittance or payment services without a license", "Licensed money exchange and remittance firms"],
+    [/jewel|watches|watch (dealer|trading|shop|retail|resell)|luxury|rolex|patek|audemars|hublot|cartier|مجوهرات|ساعات/, "Dealers in watches, jewelry and other luxury goods", "Dealers in watches, jewelry and other luxury goods"],
+    [/remittance|money exchange|money changer|currency (exchange|changer)|foreign exchange|exchange house|money transfer|hawala|صراف|حواله|تحويل الاموال/, "Money exchange, remittance or payment services without a license", "Licensed money exchange and remittance firms"],
     [/(?<!(client|receiv\w*|send\w*|mak\w*|tak\w*|accept\w*) )payment(?!s? (from|to)\b)|fintech|e-?wallet|digital wallet|mobile wallet|stored value|payment app|payment processing|payment service|(?<!(استلام|ارسال|تحويل) )مدفوعات(?! العملاء)|محفظه/, "Money exchange, remittance or payment services without a license", "Licensed payment and stored value firms"],
-    [/crowdfund|lending platform|money lend(ing|ers?)|payday loans?|loan compan(y|ies)|p2p lending|peer-?to-?peer lending|تمويل جماعي|اقراض/, "Crowdfunding or lending platforms without a license", "Licensed crowdfunding and lending platforms"],
+    [/crowdfund|lending platform|money lend(ing|ers?)|payday (loans?|lend(ing|ers?))|loan shark|microloan|loan compan(y|ies)|p2p lending|peer-?to-?peer lending|تمويل جماعي|اقراض/, "Crowdfunding or lending platforms without a license", "Licensed crowdfunding and lending platforms"],
     [/investment fund|hedge fund|صندوق استثمار/, "Investment funds", "Investment funds"],
     [/brokerage(?! of propert)|asset manag|fund manag|investment firm|wealth manag|\bforex\b|\bfx trading\b|وساطه ماليه|شركه استثمار/, "Investment or brokerage services without a license", "Licensed investment firms, brokers and asset managers"],
     [/charit|non-?profit|\bngo\b|fundrais|donation|zakat|زكاه|تبرع|خيري/, "Charities and fundraising without a license", "Licensed charities and non-profit organizations"],
@@ -321,9 +321,13 @@
             docIssues.push(L(lang, "Issue date missing or not in YYYY-MM-DD form.", "تاريخ الإصدار ناقص أو ليس بصيغة YYYY-MM-DD."));
           } else {
             const limit = monthsBefore(now, doc.issued_within_months);
-            const ok = iss.getTime() >= limit.getTime() && iss.getTime() <= now;
-            if (!ok) docShort = docShort || L(lang, "too old", "قديم");
-            (ok ? lines : docIssues).push(L(lang,
+            const future = iss.getTime() > now;
+            const ok = iss.getTime() >= limit.getTime() && !future;
+            if (!ok) docShort = docShort || (future ? L(lang, "future date", "تاريخ مستقبلي") : L(lang, "too old", "قديم"));
+            if (future) docIssues.push(L(lang,
+              `Issued ${fmt(iss)}: that is after today. The issue date must be today or earlier, and on or after ${fmt(limit)}.`,
+              `صدر في ${fmt(iss)}: وهذا بعد اليوم. يجب أن يكون تاريخ الإصدار اليوم أو قبله، وفي ${fmt(limit)} أو بعده.`));
+            else (ok ? lines : docIssues).push(L(lang,
               `Issued ${fmt(iss)}; must be issued within ${doc.issued_within_months} months before today (on or after ${fmt(limit)}).`,
               `صدر في ${fmt(iss)}؛ يجب أن يصدر خلال ${doc.issued_within_months} ${doc.issued_within_months >= 3 && doc.issued_within_months <= 10 ? "أشهر" : "شهرًا"} قبل اليوم (في ${fmt(limit)} أو بعده).`));
           }

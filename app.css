@@ -433,3 +433,10 @@ dialog.dlg[open]::backdrop { animation: fade 220ms ease; }
 /* Room for the sticky header when something is scrolled into view. */
 #result, .tk, [id^="reply-"], #main { scroll-margin-top: 84px; }
 .demo-row .mono { white-space: nowrap; }
+
+/* Phones: the chat bubble steps aside while a form field is being filled in, so it never covers a dropdown. */
+@media (max-width: 40rem) {
+  .chat-dock { transition: opacity 200ms ease, transform 200ms var(--ease-out); }
+  body.filling .chat-dock { opacity: 0; transform: translateY(16px); pointer-events: none; }
+  .page { padding-bottom: 7rem; }
+}

@@ -8,7 +8,7 @@ const DATA = globalThis.GHAF_DATA;
 const C = globalThis.GhafChat;
 const I = globalThis.GhafI18n;
 const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-latest"].filter(Boolean);
-const MAX_QUESTION = 500, MAX_PER_HOUR = 20, MAX_WORDING = 900, MAX_DRAFT_REQUEST = 500, MAX_DRAFT_TEXT = 1500;
+const MAX_QUESTION = 500, MAX_WORDING = 900, MAX_DRAFT_REQUEST = 500, MAX_DRAFT_TEXT = 1500;
 const ALLOWED_ORIGINS = ["https://agentworkingthing.github.io", "http://localhost:8771", "http://127.0.0.1:8771"];
 
 // ------------------------------------------------------------------ Gemini
@@ -380,13 +380,26 @@ async function save(token, body) {
 }
 
 // ------------------------------------------------------------------ HTTP
-const hits = new Map(); // a simple per-address limit for the public chat (per running instance)
-function limited(ip, max = MAX_PER_HOUR) {
-  const now = Date.now();
-  const list = (hits.get(ip) ?? []).filter((t) => now - t < 3600_000);
-  if (list.length >= max) return true;
-  list.push(now); hits.set(ip, list);
-  return false;
+// Rate limits live in the database (rate_check, service role only), so they hold across every running copy of
+// this function. The visitor is identified by Cloudflare's CF-Connecting-IP, which a caller cannot fake; the first
+// X-Forwarded-For address can be faked, so it is not used. If the check itself fails, the request is refused.
+const LIMITS = { word: [20, 500], save: [60, 1000], draft: [40, 300], health: [20, 60] };
+const clientIp = (req) => (req.headers.get("cf-connecting-ip") ?? "").trim() || "unknown";
+async function limited(bucket, req) {
+  const [perIp, total] = LIMITS[bucket];
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  try {
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/rate_check`, { method: "POST", signal: AbortSignal.timeout(4000),
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ _bucket: bucket, _ip: clientIp(req), _per_ip: perIp, _global: total }) });
+    return !res.ok;
+  } catch { return true; }
+}
+// Staff check for the health action (same rule as drafts).
+async function isStaffToken(token) {
+  if (!token || token.startsWith("sb_")) return false;
+  const rows = await asUser(token, "/rest/v1/user_roles?select=role");
+  return !!(rows && rows.some((r) => ["staff", "decision_owner"].includes(r.role)));
 }
 
 Deno.serve(async (req) => {
@@ -407,8 +420,7 @@ Deno.serve(async (req) => {
     if (body.action === "word") {
       const q = String(body.question ?? "").trim();
       if (!q || q.length > MAX_QUESTION || lang === "auto") return reply(400, { error: "bad question" });
-      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-      if (limited(ip)) return reply(429, { error: "busy" });
+      if (await limited("word", req)) return reply(429, { error: "busy" });
       return reply(200, await word(q, lang));
     }
     if (body.action === "draft") {
@@ -422,31 +434,26 @@ Deno.serve(async (req) => {
       if (resultId && !/^[0-9a-f-]{36}$/i.test(resultId)) return reply(400, { error: "bad request" });
       if (ticketId != null && resultId) return reply(400, { error: "pick one record" });
       const pageLang = body.pageLang === "ar" ? "ar" : "en";
+      if (await limited("draft", req)) return reply(429, { error: "busy" });
       const r = await draft(token, { request, ticketId, resultId, lang, pageLang });
       return reply(r.status, r.body);
     }
     if (body.action === "save") {
       const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-      if (limited("save:" + ip, 120)) return reply(429, { error: "busy" });
+      if (await limited("save", req)) return reply(429, { error: "busy" });
       const r = await save(token, body);
       return reply(r.status, r.body);
     }
-    if (body.action === "models") {
-      // Names of the Flash models this key can call; never returns the key.
-      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "" }, signal: AbortSignal.timeout(10000) });
-      const json = await res.json();
-      return reply(200, { status: res.status, models: (json.models ?? []).map((m) => m.name).filter((n) => /flash/.test(n)) });
-    }
     if (body.action === "health") {
-      // Says which model answers; never returns the key.
-      const only = /^gemini-[a-z0-9.-]{1,40}$/.test(body.model ?? "") ? body.model : undefined;
+      // Staff only: says whether the AI answers and which model; never returns the key. The model is not chosen by the caller.
+      const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      if (!(await isStaffToken(token))) return reply(401, { error: "sign in" });
+      if (await limited("health", req)) return reply(429, { error: "busy" });
       const t0 = Date.now();
       let out;
-      try { out = await gemini("Reply with the single word OK.", "ping", only); }
-      catch (e) { return reply(502, { error: String(e?.message ?? e).slice(0, 300), ms: Date.now() - t0 }); }
-      out.ms = Date.now() - t0;
-      return reply(200, { ok: true, model: out.model, reply: out.text.slice(0, 20), ms: out.ms, key: true });
+      try { out = await gemini("Reply with the single word OK.", "ping"); }
+      catch (e) { return reply(502, { error: e?.off ? "ai_off" : "ai_failed", ms: Date.now() - t0 }); }
+      return reply(200, { ok: true, model: out.model, reply: out.text.slice(0, 20), ms: Date.now() - t0 });
     }
     return reply(400, { error: "unknown action" });
   } catch (e) {

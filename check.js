@@ -49,6 +49,8 @@
     if (state.result) { state.result = null; drawResult(); }
   }
 
+  // Arabic-Indic (٠-٩) and Persian (۰-۹) digits typed on an Arabic keyboard become Western digits (Doc06 B3).
+  const toLatin = (v) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6F0));
   function groupHead(n, title, src) {
     return h("div", { class: "group-head" }, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("h2", {}, title), h("span", { class: "src", dir: "ltr" }, src));
   }
@@ -77,7 +79,7 @@
       { onchange: (e) => { f.industry = e.target.value; changed("industry"); oindWrap.hidden = f.industry !== R.OTHER; if (!oindWrap.hidden) oind.focus(); } });
     const amtNote = h("p", { class: "hint", dir: "ltr" }, f.amount ? `AED ${Number(f.amount).toLocaleString("en-US")}` : "");
     const amt = h("input", { id: "amt", class: "in", inputmode: "numeric", dir: "ltr", maxlength: "15", value: f.amount, ...ariaErr("amount"),
-      oninput: (e) => { const v = e.target.value.replace(/[^0-9]/g, ""); e.target.value = v; f.amount = v; amtNote.textContent = v ? `AED ${Number(v).toLocaleString("en-US")}` : ""; changed("amount"); } });
+      oninput: (e) => { const v = toLatin(e.target.value).replace(/[^0-9]/g, ""); e.target.value = v; f.amount = v; amtNote.textContent = v ? `AED ${Number(v).toLocaleString("en-US")}` : ""; changed("amount"); } });
     const accErr = h("p", { class: "err", id: "acc-err", role: "alert", hidden: !state.errors.accounts }, u.invalid);
     const accounts = h("fieldset", { class: "field full", id: "acc", "data-key": "accounts", ...(state.errors.accounts ? { "aria-describedby": "acc-err" } : {}) },
       h("legend", {}, u.account),
@@ -109,7 +111,7 @@
           accounts,
           fieldWrap("regulator", u.regulator, select("regulator", [...R.regulatorOptions(data).map((r) => [r, I.tr(I.regulatorAr, r, L())]), [R.OTHER, u.other]], u.choosePh)),
           fieldWrap("license", u.license, h("input", { id: "lic", class: "in", dir: "ltr", maxlength: "100", value: f.license, ...ariaErr("license"),
-            oninput: (e) => { f.license = e.target.value; changed("license"); } })),
+            oninput: (e) => { const v = toLatin(e.target.value); if (v !== e.target.value) e.target.value = v; f.license = v; changed("license"); } })),
           hb)),
       h("section", { class: "group" }, groupHead(3, p.group3, "Doc07 §3"),
         h("div", { class: "grid2" },

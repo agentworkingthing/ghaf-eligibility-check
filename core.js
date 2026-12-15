@@ -171,6 +171,10 @@ window.Ghaf = (function () {
   }
   const chat = { open: false, hint: true, msgs: null, topic: null, seen: 0, busy: false };
   function mountChat() {
+    // While a form field on the page has focus, body.filling lets the bubble step aside on phones (see app.css).
+    const isField = (el) => !!el && !!el.closest && !!el.closest("main") && el.matches("input, select, textarea");
+    document.addEventListener("focusin", (e) => document.body.classList.toggle("filling", isField(e.target)));
+    document.addEventListener("focusout", () => setTimeout(() => document.body.classList.toggle("filling", isField(document.activeElement)), 0));
     const dock = h("div", { class: "chat-dock", id: "chat" });
     document.body.append(dock);
     drawChat();

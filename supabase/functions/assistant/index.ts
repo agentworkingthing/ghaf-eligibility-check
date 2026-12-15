@@ -2480,25 +2480,25 @@ window.GHAF_DATA = {
 
   // Keyword list for typed industry text: [words typed, row if not licensed, row if licensed].
   const HINTS = [
-    [/casino|gambl|betting|\bbets?\b|lotter|poker|قمار|كازينو|مراهن|يانصيب/, "Gambling, betting and lotteries", "Gambling, betting and lotteries"],
-    [/crypto|bitcoin|virtual asset|\bnft|blockchain|\btokens?\b|عملات رقميه|عملات مشفره|اصول افتراضيه/, "Virtual asset services without a license", "Licensed virtual asset firms"],
-    [/weapon|\barms\b|ammunition|firearm|\bguns?\b|military|اسلحه|ذخيره/, "Weapons, ammunition and military equipment", "Weapons, ammunition and military equipment"],
-    [/cannabis|marijuana|\bweed\b|\bcbd\b|hemp|حشيش|قنب/, "Cannabis and products made from it", "Cannabis and products made from it"],
-    [/adult entertainment|adult content|porn|escort|اباحي/, "Adult entertainment", "Adult entertainment"],
+    [/casin[o0]|kasino|gambl|betting|\bbets?\b|lotter|poker|sportsbook|bookmaker|\bbookie|roulette|blackjack|slot machine|wager|قمار|كازينو|مراهن|يانصيب/, "Gambling, betting and lotteries", "Gambling, betting and lotteries"],
+    [/crypto|bitcoin|\bbtc\b|ethereum|\beth\b|altcoin|\bdefi\b|stable ?coins?|\bweb ?3\b|virtual asset|\bnft|blockchain|\btokens?\b|عملات رقميه|عملات مشفره|اصول افتراضيه/, "Virtual asset services without a license", "Licensed virtual asset firms"],
+    [/weapon|\barms\b|ammunition|\bammo\b|munitions?|firearm|\bguns?\b|military|defen[cs]e (contractor|supplier|manufactur)|اسلحه|ذخيره/, "Weapons, ammunition and military equipment", "Weapons, ammunition and military equipment"],
+    [/cannabis|marijuana|\bweed\b|\bcbd\b|\bthc\b|hemp(?! (clothing|clothes|fabric|textiles?|rope|bags?|apparel|paper))|حشيش|قنب/, "Cannabis and products made from it", "Cannabis and products made from it"],
+    [/adult entertainment|adult content|adult (films?|videos?|movies?|website)|porn|escort|strip club|\bxxx\b|sex shop|onlyfans|cam site|اباحي/, "Adult entertainment", "Adult entertainment"],
     [/gift ?cards?|prepaid cards?|بطاقات الهدايا|بطاقات مدفوعه/, "Resale of prepaid cards and gift cards", "Resale of prepaid cards and gift cards"],
     [/software keys?|game accounts?|steam keys?|game keys?|cd keys?/, "Resale of software keys and online game accounts", "Resale of software keys and online game accounts"],
     [/counterfeit|replica|knock-?off|مقلد/, "Counterfeit goods", "Counterfeit goods"],
-    [/pyramid|multi-?level|\bmlm\b|هرمي/, "Pyramid and multi-level marketing schemes", "Pyramid and multi-level marketing schemes"],
-    [/binary option|trading signal|forex signal/, "Trading schemes sold to the public, such as binary options and paid trading signals", "Trading schemes sold to the public, such as binary options and paid trading signals"],
+    [/pyramid|multi-?level|\bmlm\b|ponzi|network marketing|هرمي/, "Pyramid and multi-level marketing schemes", "Pyramid and multi-level marketing schemes"],
+    [/binary option|trading signal|forex signal|copy trading|social trading|signal group/, "Trading schemes sold to the public, such as binary options and paid trading signals", "Trading schemes sold to the public, such as binary options and paid trading signals"],
     [/wildlife|ivory|exotic animal/, "Trade in protected wildlife and wildlife products", "Trade in protected wildlife and wildlife products"],
     [/shell compan|no business activity/, "Shell companies with no business activity", "Shell companies with no business activity"],
     [/bearer share/, "Companies with bearer shares", "Companies with bearer shares"],
     [/political part(y|ies)|political campaign|election campaign|حزب/, "Political parties and campaign organizations", "Political parties and campaign organizations"],
     [/\bgold\b|silver|platinum|precious|diamond|gemstone|ذهب|فضه|الماس/, "Dealers in gold, precious metals and precious stones", "Dealers in gold, precious metals and precious stones"],
-    [/jewel|watches|watch (dealer|trading|shop|retail)|luxury|مجوهرات|ساعات/, "Dealers in watches, jewelry and other luxury goods", "Dealers in watches, jewelry and other luxury goods"],
-    [/remittance|money exchange|currency exchange|foreign exchange|exchange house|money transfer|hawala|صراف|حواله|تحويل الاموال/, "Money exchange, remittance or payment services without a license", "Licensed money exchange and remittance firms"],
+    [/jewel|watches|watch (dealer|trading|shop|retail|resell)|luxury|rolex|patek|audemars|hublot|cartier|مجوهرات|ساعات/, "Dealers in watches, jewelry and other luxury goods", "Dealers in watches, jewelry and other luxury goods"],
+    [/remittance|money exchange|money changer|currency (exchange|changer)|foreign exchange|exchange house|money transfer|hawala|صراف|حواله|تحويل الاموال/, "Money exchange, remittance or payment services without a license", "Licensed money exchange and remittance firms"],
     [/(?<!(client|receiv\w*|send\w*|mak\w*|tak\w*|accept\w*) )payment(?!s? (from|to)\b)|fintech|e-?wallet|digital wallet|mobile wallet|stored value|payment app|payment processing|payment service|(?<!(استلام|ارسال|تحويل) )مدفوعات(?! العملاء)|محفظه/, "Money exchange, remittance or payment services without a license", "Licensed payment and stored value firms"],
-    [/crowdfund|lending platform|money lend(ing|ers?)|payday loans?|loan compan(y|ies)|p2p lending|peer-?to-?peer lending|تمويل جماعي|اقراض/, "Crowdfunding or lending platforms without a license", "Licensed crowdfunding and lending platforms"],
+    [/crowdfund|lending platform|money lend(ing|ers?)|payday (loans?|lend(ing|ers?))|loan shark|microloan|loan compan(y|ies)|p2p lending|peer-?to-?peer lending|تمويل جماعي|اقراض/, "Crowdfunding or lending platforms without a license", "Licensed crowdfunding and lending platforms"],
     [/investment fund|hedge fund|صندوق استثمار/, "Investment funds", "Investment funds"],
     [/brokerage(?! of propert)|asset manag|fund manag|investment firm|wealth manag|\bforex\b|\bfx trading\b|وساطه ماليه|شركه استثمار/, "Investment or brokerage services without a license", "Licensed investment firms, brokers and asset managers"],
     [/charit|non-?profit|\bngo\b|fundrais|donation|zakat|زكاه|تبرع|خيري/, "Charities and fundraising without a license", "Licensed charities and non-profit organizations"],
@@ -2758,9 +2758,13 @@ window.GHAF_DATA = {
             docIssues.push(L(lang, "Issue date missing or not in YYYY-MM-DD form.", "تاريخ الإصدار ناقص أو ليس بصيغة YYYY-MM-DD."));
           } else {
             const limit = monthsBefore(now, doc.issued_within_months);
-            const ok = iss.getTime() >= limit.getTime() && iss.getTime() <= now;
-            if (!ok) docShort = docShort || L(lang, "too old", "قديم");
-            (ok ? lines : docIssues).push(L(lang,
+            const future = iss.getTime() > now;
+            const ok = iss.getTime() >= limit.getTime() && !future;
+            if (!ok) docShort = docShort || (future ? L(lang, "future date", "تاريخ مستقبلي") : L(lang, "too old", "قديم"));
+            if (future) docIssues.push(L(lang,
+              `Issued ${fmt(iss)}: that is after today. The issue date must be today or earlier, and on or after ${fmt(limit)}.`,
+              `صدر في ${fmt(iss)}: وهذا بعد اليوم. يجب أن يكون تاريخ الإصدار اليوم أو قبله، وفي ${fmt(limit)} أو بعده.`));
+            else (ok ? lines : docIssues).push(L(lang,
               `Issued ${fmt(iss)}; must be issued within ${doc.issued_within_months} months before today (on or after ${fmt(limit)}).`,
               `صدر في ${fmt(iss)}؛ يجب أن يصدر خلال ${doc.issued_within_months} ${doc.issued_within_months >= 3 && doc.issued_within_months <= 10 ? "أشهر" : "شهرًا"} قبل اليوم (في ${fmt(limit)} أو بعده).`));
           }
@@ -3219,7 +3223,7 @@ const DATA = globalThis.GHAF_DATA;
 const C = globalThis.GhafChat;
 const I = globalThis.GhafI18n;
 const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-latest"].filter(Boolean);
-const MAX_QUESTION = 500, MAX_PER_HOUR = 20, MAX_WORDING = 900, MAX_DRAFT_REQUEST = 500, MAX_DRAFT_TEXT = 1500;
+const MAX_QUESTION = 500, MAX_WORDING = 900, MAX_DRAFT_REQUEST = 500, MAX_DRAFT_TEXT = 1500;
 const ALLOWED_ORIGINS = ["https://agentworkingthing.github.io", "http://localhost:8771", "http://127.0.0.1:8771"];
 
 // ------------------------------------------------------------------ Gemini
@@ -3591,13 +3595,26 @@ async function save(token, body) {
 }
 
 // ------------------------------------------------------------------ HTTP
-const hits = new Map(); // a simple per-address limit for the public chat (per running instance)
-function limited(ip, max = MAX_PER_HOUR) {
-  const now = Date.now();
-  const list = (hits.get(ip) ?? []).filter((t) => now - t < 3600_000);
-  if (list.length >= max) return true;
-  list.push(now); hits.set(ip, list);
-  return false;
+// Rate limits live in the database (rate_check, service role only), so they hold across every running copy of
+// this function. The visitor is identified by Cloudflare's CF-Connecting-IP, which a caller cannot fake; the first
+// X-Forwarded-For address can be faked, so it is not used. If the check itself fails, the request is refused.
+const LIMITS = { word: [20, 500], save: [60, 1000], draft: [40, 300], health: [20, 60] };
+const clientIp = (req) => (req.headers.get("cf-connecting-ip") ?? "").trim() || "unknown";
+async function limited(bucket, req) {
+  const [perIp, total] = LIMITS[bucket];
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  try {
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/rate_check`, { method: "POST", signal: AbortSignal.timeout(4000),
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ _bucket: bucket, _ip: clientIp(req), _per_ip: perIp, _global: total }) });
+    return !res.ok;
+  } catch { return true; }
+}
+// Staff check for the health action (same rule as drafts).
+async function isStaffToken(token) {
+  if (!token || token.startsWith("sb_")) return false;
+  const rows = await asUser(token, "/rest/v1/user_roles?select=role");
+  return !!(rows && rows.some((r) => ["staff", "decision_owner"].includes(r.role)));
 }
 
 Deno.serve(async (req) => {
@@ -3618,8 +3635,7 @@ Deno.serve(async (req) => {
     if (body.action === "word") {
       const q = String(body.question ?? "").trim();
       if (!q || q.length > MAX_QUESTION || lang === "auto") return reply(400, { error: "bad question" });
-      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-      if (limited(ip)) return reply(429, { error: "busy" });
+      if (await limited("word", req)) return reply(429, { error: "busy" });
       return reply(200, await word(q, lang));
     }
     if (body.action === "draft") {
@@ -3633,31 +3649,26 @@ Deno.serve(async (req) => {
       if (resultId && !/^[0-9a-f-]{36}$/i.test(resultId)) return reply(400, { error: "bad request" });
       if (ticketId != null && resultId) return reply(400, { error: "pick one record" });
       const pageLang = body.pageLang === "ar" ? "ar" : "en";
+      if (await limited("draft", req)) return reply(429, { error: "busy" });
       const r = await draft(token, { request, ticketId, resultId, lang, pageLang });
       return reply(r.status, r.body);
     }
     if (body.action === "save") {
       const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-      if (limited("save:" + ip, 120)) return reply(429, { error: "busy" });
+      if (await limited("save", req)) return reply(429, { error: "busy" });
       const r = await save(token, body);
       return reply(r.status, r.body);
     }
-    if (body.action === "models") {
-      // Names of the Flash models this key can call; never returns the key.
-      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "" }, signal: AbortSignal.timeout(10000) });
-      const json = await res.json();
-      return reply(200, { status: res.status, models: (json.models ?? []).map((m) => m.name).filter((n) => /flash/.test(n)) });
-    }
     if (body.action === "health") {
-      // Says which model answers; never returns the key.
-      const only = /^gemini-[a-z0-9.-]{1,40}$/.test(body.model ?? "") ? body.model : undefined;
+      // Staff only: says whether the AI answers and which model; never returns the key. The model is not chosen by the caller.
+      const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      if (!(await isStaffToken(token))) return reply(401, { error: "sign in" });
+      if (await limited("health", req)) return reply(429, { error: "busy" });
       const t0 = Date.now();
       let out;
-      try { out = await gemini("Reply with the single word OK.", "ping", only); }
-      catch (e) { return reply(502, { error: String(e?.message ?? e).slice(0, 300), ms: Date.now() - t0 }); }
-      out.ms = Date.now() - t0;
-      return reply(200, { ok: true, model: out.model, reply: out.text.slice(0, 20), ms: out.ms, key: true });
+      try { out = await gemini("Reply with the single word OK.", "ping"); }
+      catch (e) { return reply(502, { error: e?.off ? "ai_off" : "ai_failed", ms: Date.now() - t0 }); }
+      return reply(200, { ok: true, model: out.model, reply: out.text.slice(0, 20), ms: Date.now() - t0 });
     }
     return reply(400, { error: "unknown action" });
   } catch (e) {
