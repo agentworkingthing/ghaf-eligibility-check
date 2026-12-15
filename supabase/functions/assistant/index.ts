@@ -2891,12 +2891,15 @@ window.GHAF_DATA = {
 })(typeof window !== "undefined" ? window : globalThis);
 
 // ===== chat.js =====
-// Rule-based chat: answers only from the four rule tables. No AI.
-// Ported from the Lovable app's src/lib/chat.ts and src/lib/synonyms.ts.
-// Lovable used the Fuse.js library for fuzzy matching; here a small built-in matcher does the same job
-// (approximate substring match, scored 0 = exact to 1 = nothing alike), so the site needs no extra files.
+// Rule-based chat: answers only from the four rule tables. No fuzzy matching: a table row is used only when its full
+// name, a listed synonym or a listed keyword is in the question. The rules decide every fact; Gemini (server) may only
+// reword a pure table answer (reply.names set), and keeps its wording only if every strict check passes.
+// Ported from the Lovable app's src/lib/chat.ts and src/lib/synonyms.ts (its tests: src/test/chat.test.ts).
+// The table lookup runs first: a policy hand-over (Group D, a country not in the table, Kuwait, Group B/C/D
+// incorporation, Refused or Higher-risk industry, bank or insurer) is added to every reply, fixed replies included.
 window.GhafChat = (function () {
   const { accountAr, documentAr, industryAr } = window.GhafI18n;
+  const R = () => window.GhafRules; // rules.js: matchIndustryText, documentsFor, industryCase, normText
 
   // What people type (lowercased, no punctuation) -> the words the chat looks up. "__price" = prices, fees, minimum balance.
   const SYNONYMS = {
@@ -2907,37 +2910,42 @@ window.GhafChat = (function () {
     "ابو ظبي": "united arab emirates", "العين": "united arab emirates", "الشارقه": "united arab emirates", "راس الخيمه": "united arab emirates",
     "ام القيوين": "united arab emirates", "عجمان": "united arab emirates", "الفجيره": "united arab emirates",
     ksa: "saudi arabia", saudi: "saudi arabia", uk: "united kingdom", britain: "united kingdom", england: "united kingdom",
-    usa: "united states", us: "united states", america: "united states",
-    "الامارات": "united arab emirates", "دبي": "united arab emirates", "ابوظبي": "united arab emirates", "السعوديه": "saudi arabia",
+    usa: "united states", "u s": "united states", "u s a": "united states", "türkiye": "turkey", turkiye: "turkey", "سوريه": "syria",
+    america: "united states", "الامارات": "united arab emirates", "دبي": "united arab emirates", "ابوظبي": "united arab emirates", "السعوديه": "saudi arabia",
+    dubia: "united arab emirates", abudhabi: "united arab emirates", "abu dabi": "united arab emirates", sharja: "united arab emirates",
+    emarates: "united arab emirates", kuwiat: "kuwait", kuwayt: "kuwait", kuweit: "kuwait", saudia: "saudi arabia",
     treasury: "treasury account", "client money": "client payments account", "client payments": "client payments account",
     "الخزينه": "treasury account", "مدفوعات العملاء": "client payments account", "الاعمال": "business account",
+    tresuary: "treasury account", tresury: "treasury account", treasurey: "treasury account", treasry: "treasury account",
+    acount: "account", accout: "account", acct: "account", buisness: "business", bussiness: "business", busness: "business", bussines: "business",
     "trade licence": "trade license", licence: "license", tenancy: "tenancy contract", ejari: "tenancy contract",
     dewa: "utility bill", "electricity bill": "utility bill", "emirates id": "passport or emirates id", "bank statement": "bank statements",
     "الرخصه التجاريه": "trade license", "عقد الايجار": "tenancy contract", "فاتوره": "utility bill", "كشف حساب": "bank statements", "جواز": "passport",
+    lisence: "license", licens: "license", liscense: "license", pasport: "passport", passprt: "passport", statment: "statement",
     crypto: "virtual asset", cryptocurrency: "virtual asset", bitcoin: "virtual asset", casino: "gambling", betting: "gambling",
-    car: "vehicle", cars: "vehicles", "السيارات المستعمله": "used vehicle", "سيارات مستعمله": "used vehicle",
-    "الرسوم": "__price", "كم الرسوم": "__price",
     "gift card": "gift cards", giftcards: "gift cards", "real estate": "real estate brokers", gold: "gold precious metals",
     "العملات الرقميه": "virtual asset", "القمار": "gambling", "بطاقات الهدايا": "gift cards", "الذهب": "gold precious metals",
-    price: "__price", prices: "__price", fee: "__price", fees: "__price", cost: "__price", charges: "__price", "minimum balance": "__price",
-    "رسوم": "__price", "سعر": "__price", "الاسعار": "__price", "تكلفه": "__price", "الحد الادنى للرصيد": "__price",
+    crpyto: "virtual asset", cripto: "virtual asset", gamble: "gambling", gambeling: "gambling", "gift crad": "gift cards",
+    price: "__price", prices: "__price", pricing: "__price", fee: "__price", fees: "__price", "monthly fee": "__price", "monthly fees": "__price",
+    cost: "__price", costs: "__price", charge: "__price", charges: "__price", commission: "__price", "minimum balance": "__price",
+    "رسوم": "__price", "الرسوم": "__price", "سعر": "__price", "اسعار": "__price", "الاسعار": "__price", "تكلفه": "__price", "التكلفه": "__price",
+    "تكاليف": "__price", "التكاليف": "__price", "عموله": "__price", "العموله": "__price", "الحد الادني للرصيد": "__price",
+    "minimum deposit": "__price", "opening deposit": "__price", "initial deposit": "__price", "minimum amount to open": "__price",
+    "الحد الادني للايداع": "__price",
   };
-  const SYN_SORTED = Object.entries(SYNONYMS).sort((a, b) => b[0].length - a[0].length);
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Arabic joins و / ب / ل / ف (and وب / ول / وف) to the next word: "ولبنان" is "و" + "لبنان".
+  const AR_PREFIXES = ["وب", "ول", "وف", "و", "ب", "ل", "ف"];
+  // Canonical phrases (the right-hand sides) are listed too, so "united arab emirates" is kept whole.
+  const SYN_RE = new RegExp(`(?<=^|\\s)(${AR_PREFIXES.join("|")})?(${[...new Set([...Object.keys(SYNONYMS), ...Object.values(SYNONYMS).filter((v) => !v.startsWith("__"))])]
+    .sort((a, b) => b.length - a.length).map(esc).join("|")})(?=\\s|$)`, "g");
 
-  // Lowercase, strip Arabic diacritics and letter variants, drop punctuation.
-  const base = (s) => s.toLowerCase()
-    .replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-
-  // Questions also get the synonyms. Table names do not: "Passport or Emirates ID" must not turn into a country.
-  // One pass, longest synonym first, so a replacement is never replaced again ("emirates id" stays a document).
-  const SYN_RE = new RegExp(`(?<=^|\\s)(${SYN_SORTED.map(([k]) => esc(k)).join("|")})(?=\\s|$)`, "g");
+  // Lowercase, fold Arabic letter forms, drop punctuation, then one pass of synonyms, longest first.
   function normalize(s) {
-    return base(s).replace(SYN_RE, (m) => SYNONYMS[m]);
+    const t = s.toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    return t.replace(SYN_RE, (_m, p, k) => `${p ? `${p} ` : ""}${SYNONYMS[k] ?? k}`);
   }
-
-  const STOP = new Set("a an the is are was can could i we my our me you your do does what which who how about for of in to and or with from be will it this that there open opening company companies business accepted accept allowed bank ghaf account accounts need needs send sent tell please hi hello مرحبا هل ما ماذا هي هو في من الى على عن يمكن شركه شركتي حساب فتح بنك غاف مقبول".split(" "));
 
   const WHO_HOLD_AR = { "Any business Ghaf accepts": "أي شركة يقبلها بنك غاف", "A licensed financial firm": "شركة مالية مرخّصة" };
   const WHO_SENDS_AR = {
@@ -2948,151 +2956,123 @@ window.GhafChat = (function () {
   };
 
   function buildIndex(data) {
-    const arNames = new Intl.DisplayNames(["ar"], { type: "region" });
+    let arNames = null;
+    try { arNames = new Intl.DisplayNames(["ar"], { type: "region" }); } catch { arNames = null; }
     const items = [];
     for (const c of data.countries) {
-      const en = c.country || c.code; const ar = arNames.of(c.code) || en;
-      items.push({ kind: "country", key: c.code, label: { en, ar }, terms: [base(en), base(ar)], row: c });
+      const en = c.country || c.code; const ar = (arNames && arNames.of(c.code)) || en;
+      items.push({ kind: "country", key: c.code, label: { en, ar }, terms: [normalize(en), normalize(ar)], row: c });
     }
     for (const i of data.industries) {
       const ar = industryAr[i.industry] || i.industry;
-      items.push({ kind: "industry", key: i.industry, label: { en: i.industry, ar }, terms: [base(i.industry), base(ar)], row: i });
+      items.push({ kind: "industry", key: i.industry, label: { en: i.industry, ar }, terms: [normalize(i.industry), normalize(ar)], row: i });
     }
     for (const a of data.accounts) {
       const ar = accountAr[a.account] || a.account;
-      items.push({ kind: "account", key: a.account, label: { en: a.account, ar }, terms: [base(a.account), base(ar)], row: a });
+      items.push({ kind: "account", key: a.account, label: { en: a.account, ar }, terms: [normalize(a.account), normalize(ar)], row: a });
     }
     for (const d of data.documents) {
       const ar = documentAr[d.document_type] || d.document_type;
-      items.push({ kind: "document", key: `${d.document_code}|${d.document_type}`, label: { en: d.document_type, ar }, terms: [base(d.document_type), base(ar)], row: d });
+      items.push({ kind: "document", key: `${d.document_code}|${d.document_type}`, label: { en: d.document_type, ar }, terms: [normalize(d.document_type), normalize(ar)], row: d });
     }
     return items;
   }
 
-  // Fewest edits to turn the phrase into some part of the term, divided by the phrase length.
-  function fuzzyScore(phrase, term) {
-    if (term.includes(phrase)) return 0;
-    const m = phrase.length, n = term.length;
-    let prev = new Array(n + 1).fill(0);
-    for (let i = 1; i <= m; i++) {
-      const cur = [i];
-      for (let j = 1; j <= n; j++) {
-        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (phrase[i - 1] === term[j - 1] ? 0 : 1));
+  // An Arabic term also matches with a joined prefix ("ولبنان", "بالكويت", "للكويت").
+  function arVariants(t) {
+    if (!/^[؀-ۿ]/.test(t)) return [t];
+    const v = [t, ...AR_PREFIXES.map((p) => p + t)];
+    if (t.startsWith("ال")) v.push(`لل${t.slice(2)}`, `ولل${t.slice(2)}`);
+    return v;
+  }
+  // Exact whole-word matches of full terms. Longer terms are found first and their words masked,
+  // so "guinea" inside "papua new guinea" is not a second match. Each item once, in order of position.
+  function exactMasked(q, items) {
+    let hay = ` ${q} `;
+    const found = new Map();
+    const terms = items.flatMap((item) => item.terms.filter((t) => t.length >= 3).flatMap((t) => arVariants(t).map((v) => ({ item, t: v }))))
+      .sort((a, b) => b.t.length - a.t.length);
+    for (const { item, t } of terms) {
+      let idx = hay.indexOf(` ${t} `);
+      while (idx >= 0) {
+        const prev = found.get(item.key);
+        if (!prev || idx < prev.pos) found.set(item.key, { item, pos: idx, len: t.length });
+        hay = hay.slice(0, idx + 1) + "#".repeat(t.length) + hay.slice(idx + 1 + t.length);
+        idx = hay.indexOf(` ${t} `);
       }
-      prev = cur;
     }
-    return Math.min(...prev) / m;
+    return { found: [...found.values()].sort((a, b) => a.pos - b.pos), masked: hay };
+  }
+  const exactIn = (q, items) => exactMasked(q, items).found;
+
+  // Where a country sits in the question: incorporation words or link words (office, owner, customer, supplier, payments).
+  const INC_RE = /\b(incorporated|incorporation|registered|based|headquartered|(company|business|firm|companies|businesses) (from|in))\b|مسجله|مسجلين|مسجلون|مؤسسه|تاسست|مقرها|مقرنا|مقره/g;
+  const LINK_RE = /\b(suppliers?|customers?|clients?|owners?|shareholders?|offices?|branch(es)?|partners?|subsidiar(y|ies)|employees?|staff|receiv\w*|send\w*|sent|pay|pays|paying|paid|money (from|to)|transfers?)\b|موردين|مورد|عملاء|عميل|ملاك|مالك|مكتب|فرع|موظف|تحويل|حواله/g;
+  // "Our supplier is based in X", "our parent company is in X": a link, not where the applicant is incorporated.
+  const LINK_BEFORE_INC = /\b(suppliers?|customers?|clients?|owners?|shareholders?|offices?|branch(es)?|partners?|subsidiar(y|ies)|employees?)( (is|are|was|were))?( (also|mainly|all))? (based|located|registered|incorporated|headquartered)( in| at)? $|\b(our|the|my|its|their) (parent|holding) (company|companies|firm|group)( (is|are))?( (based|located|registered|incorporated|headquartered))?( in| at)? $|\b(parent|holding) (company|firm|group) (is|are)( (based|located|registered|incorporated|headquartered))?( in| at)? $|(مورد|موردين|عميل|عملاء|مالك|ملاك|مكتب|فرع|شريك|الشركه الام)\S*( \S+)? (مقره|مقرها|مقرهم|مسجل\S*|يقع|تقع)( في)? $/;
+  const AFTER_INC = /^(company|companies|business|businesses|firm|llc|ltd|شركه)\b/;
+  const AFTER_LINK = /^(suppliers?|customers?|clients?|owners?|offices?|branch(es)?|partners?|subsidiar(y|ies))\b/;
+  function roleAt(q, pos, len) {
+    const after = q.slice(pos + len).trim();
+    if (AFTER_INC.test(after)) return "inc";
+    if (AFTER_LINK.test(after)) return "link";
+    if (LINK_BEFORE_INC.test(`${q.slice(0, pos).trim()} `)) return "link";
+    let best = null;
+    for (const [re, role] of [[INC_RE, "inc"], [LINK_RE, "link"]]) {
+      for (const m of q.matchAll(re)) {
+        const at = m.index ?? 0;
+        if (at < pos && (!best || at > best.at)) best = { at, role };
+      }
+    }
+    return best ? best.role : "inc";
   }
 
-  const SURE = 0.15, CLOSE = 0.35, TIE = 0.02;
-  // Better score first; on a near tie, the longer matched phrase, then the item that covers more of the question's words.
-  const byScore = (a, b) => (Math.abs(a.score - b.score) <= TIE ? b.len - a.len || b.cov - a.cov || a.score - b.score : a.score - b.score);
-
-  function candidates(items, q) {
-    const words = q.split(" ").filter(Boolean);
-    const content = words.filter((x) => !STOP.has(x) && x.length >= 3);
-    const cover = (item) => Math.max(...item.terms.map((t) => content.filter((w) => t.includes(w)).length));
-    const best = new Map();
-    // Exact matches first: an item whose full term appears in the question scores 0; the longest term wins.
-    for (const item of items) {
-      for (const t of item.terms) {
-        if (t.length < 3) continue;
-        const tw = t.split(" ");
-        for (let i = 0; i + tw.length <= words.length; i++) {
-          if (words.slice(i, i + tw.length).join(" ") !== t) continue;
-          const id = `${item.kind}:${item.key}`;
-          const prev = best.get(id);
-          if (!prev || t.length > prev.len) best.set(id, { item, score: 0, len: t.length, cov: cover(item), start: i, end: i + tw.length, exact: true });
-        }
-      }
+  // Documents: only the full document name or this fixed keyword list. "customer", "supplier", "owner" or "id" alone select nothing.
+  const DOC_KEYWORDS = [
+    [/trade licen[cs]e|certificate of incorporation|رخص(ه|ت\S{0,2}) (ال)?تجاريه|شهاد(ه|ت\S{0,2}) (ال)?تاسيس/, ["TL"]],
+    [/memorandum|articles of association|\bmoa\b|عقد (ال)?تاسيس|النظام الاساسي|نظامنا الاساسي/, ["MOA"]],
+    [/shareholders? register|register of shareholders|ownership chart|سجل المساهمين|هيكل الملكيه/, ["SHR"]],
+    [/board resolution|power of attorney|قرار مجلس الاداره|توكيل|وكاله/, ["RES"]],
+    [/tenancy|\bejari\b|\blease\b|عقد (ال)?ايجار|ايجاري/, ["ADR|Proof of business address: tenancy contract"]],
+    [/utility bill|\bdewa\b|electricity bill|water bill|فاتور(ه|ت)/, ["ADR|Proof of business address: utility bill"]],
+    [/bank statements?|كشو?ف (ال)?حساب/, ["BNK"]],
+    [/passports?|emirates id|جواز|هوي(ه|ت\S{0,2}) (ال)?اماراتيه|بطاق(ه|ت\S{0,2}) (ال)?هويه/, ["IDO", "IDS"]],
+    [/good standing|حسن السيره|حسن القيد/, ["CGS"]],
+    [/licen[cs]e from the (financial )?regulator|regulator'?s? licen[cs]e|regulatory licen[cs]e|financial licen[cs]e|ترخيص الجهه الرقابيه/, ["LIC"]],
+    [/\baml\b|anti-?money laundering|مكافحه غسل (ال)?اموال/, ["AML"]],
+    [/audited|financial statements|(ال)?(قوائم|بيانات)\S{0,3} (ال)?ماليه/, ["FIN"]],
+    [/offering document|prospectus|نشره الاكتتاب|مستند الطرح/, ["FOD"]],
+    [/fund manager'?s? licen[cs]e|licen[cs]e of the fund manager|ترخيص مدير الصندوق/, ["FML"]],
+    [/source of funds?|مصدر (ال)?اموال/, ["SOF"]],
+  ];
+  function findDocuments(raw, items) {
+    const docs = items.filter((i) => i.kind === "document");
+    const out = exactIn(raw.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim(), docs).map((x) => x.item);
+    for (const [re, keys] of DOC_KEYWORDS) {
+      if (!re.test(raw)) continue;
+      for (const k of keys)
+        for (const d of docs)
+          if ((k.includes("|") ? d.key === k : d.key.startsWith(`${k}|`)) && !out.includes(d)) out.push(d);
     }
-    for (let n = Math.min(4, words.length); n >= 1; n--) {
-      for (let i = 0; i + n <= words.length; i++) {
-        const w = words.slice(i, i + n);
-        if (w.every((x) => STOP.has(x) || x.length < 3)) continue;
-        const phrase = w.join(" ");
-        if (phrase.length < 3) continue;
-        for (const item of items) {
-          const score = Math.min(...item.terms.map((t) => fuzzyScore(phrase, t)));
-          if (score > CLOSE) continue;
-          const id = `${item.kind}:${item.key}`;
-          const cand = { item, score, len: phrase.length, cov: cover(item), start: i, end: i + n };
-          const prev = best.get(id);
-          if (!prev || (prev.score > 0 && byScore(cand, prev) < 0)) best.set(id, cand);
-        }
-      }
-    }
-    return [...best.values()].sort(byScore);
-  }
-
-  // One sure match per kind. A match found only inside words that a longer match of another kind already
-  // used is dropped: "trade license" is a document, not the "license" in an industry name.
-  // A second or third answer needs a strong match (the whole name, or two of the question's words),
-  // so one shared word ("supplier", "emirates") does not add an unrelated document.
-  function pickPerKind(c) {
-    const span = (x) => x.end - x.start;
-    const sure = c.filter((x) => x.score <= SURE).sort((a, b) => Number(!!b.exact) - Number(!!a.exact) || span(b) - span(a) || byScore(a, b));
-    const picked = [];
-    for (const x of sure) {
-      if (picked.some((p) => p.item.kind === x.item.kind)) continue;
-      if (picked.some((p) => x.start >= p.start && x.end <= p.end && span(p) > span(x))) continue;
-      if (picked.length && !x.exact && x.cov < 2) continue;
-      picked.push(x);
-    }
-    return picked;
+    return out;
   }
 
   const L = (lang, en, ar) => (lang === "ar" ? ar : en);
+  const NONE = "none of the four tables";
+  const so = (lang) => L(lang, "Service officer", "موظف خدمة");
+  const co = (lang) => L(lang, "Compliance officer", "مسؤول الامتثال");
 
+  const OFF_TOPIC = {
+    en: "I can only answer questions about Ghaf Bank business accounts: countries, industries, account types and documents. You can rephrase, use the pre-check form, or press Talk to a person.",
+    ar: "يمكنني الإجابة فقط عن الأسئلة المتعلقة بحسابات الأعمال لدى بنك غاف: الدول والقطاعات وأنواع الحسابات والمستندات. يمكن إعادة صياغة السؤال، أو استخدام نموذج التحقق المبدئي، أو الضغط على «التحدث إلى موظف».",
+  };
+  // No match in the tables (or off-topic): the fixed off-topic line and a person; never answer from a loose match.
   function fallback(lang) {
-    return { topics: true, text: L(lang,
-      "Sorry, I can only help with Ghaf Bank business account eligibility. Try countries, industries, documents or account types.",
-      "عذرًا، يمكنني المساعدة فقط في أهلية حسابات الأعمال لدى بنك غاف. يمكن السؤال عن الدول أو القطاعات أو المستندات أو أنواع الحسابات.") };
+    return { topics: true, text: OFF_TOPIC[lang],
+      handover: { who: so(lang), why: L(lang, "No match in the policy tables", "لا توجد مطابقة في جداول السياسة"), source: NONE } };
   }
 
-  function answerItem(item, lang) {
-    const name = item.label[lang];
-    const SCO = L(lang, "Senior compliance officer", "كبير مسؤولي الامتثال");
-    const CO = L(lang, "Compliance officer", "مسؤول الامتثال");
-    const r = item.row;
-    if (item.kind === "country") {
-      const g = r.group;
-      if (/senior compliance officer/i.test(r.basis || "")) {
-        const src = "eligibility_countries: group, basis";
-        return { text: L(lang, `${name} is Group ${g}. For a company incorporated in ${name}, a senior compliance officer decides (${src}).`, `${name} ضمن المجموعة ${g}. للشركات المؤسسة في ${name}، يقرر كبير مسؤولي الامتثال (${src}).`),
-          handover: { who: SCO, why: L(lang, `Incorporated in ${name}`, `التأسيس في ${name}`), source: src } };
-      }
-      const src = "eligibility_countries: group, open_account";
-      if (g === "A") return { text: L(lang, `${name} is Group A: accounts can be opened (${src}). A compliance officer makes the final decision.`, `${name} ضمن المجموعة A: يمكن فتح حسابات (${src}). يتخذ مسؤول الامتثال القرار النهائي.`) };
-      if (g === "D") return { text: L(lang, `${name} is Group D: accounts are not opened there, and an office, owner, customer or supplier there needs a referral. A compliance officer decides (${src}).`, `${name} ضمن المجموعة D: لا تُفتح حسابات هناك، ووجود مكتب أو مالك أو عميل أو مورد فيها يتطلب إحالة. يقرر مسؤول الامتثال (${src}).`),
-        handover: { who: CO, why: L(lang, `Country in Group D: ${name}`, `دولة ضمن المجموعة D: ${name}`), source: src } };
-      return { text: L(lang, `${name} is Group ${g}: accounts are not opened for companies incorporated there (open_account = No). A compliance officer decides (${src}).`, `${name} ضمن المجموعة ${g}: لا تُفتح حسابات للشركات المؤسسة فيها (open_account = No). يقرر مسؤول الامتثال (${src}).`),
-        handover: { who: CO, why: L(lang, `Incorporated in Group ${g}: ${name}`, `التأسيس في دولة ضمن المجموعة ${g}: ${name}`), source: src } };
-    }
-    if (item.kind === "industry") {
-      const src = "eligibility_industries: industry, status";
-      if (r.status === "Higher risk") return { text: L(lang, `${name} is listed as Higher risk. A senior compliance officer decides (${src}).`, `${name} مُدرج ضمن القطاعات عالية المخاطر. يقرر كبير مسؤولي الامتثال (${src}).`),
-        handover: { who: SCO, why: L(lang, `Higher-risk industry: ${name}`, `قطاع عالي المخاطر: ${name}`), source: src } };
-      return { text: L(lang, `${name} is listed as Refused. A compliance officer decides (${src}).`, `${name} مُدرج ضمن القطاعات المرفوضة في الجدول. يقرر مسؤول الامتثال (${src}).`),
-        handover: { who: CO, why: L(lang, `Industry listed as Refused: ${name}`, `قطاع مُدرج كمرفوض: ${name}`), source: src } };
-    }
-    if (item.kind === "account") {
-      const who = r.who_can_hold || "";
-      const whoTxt = lang === "ar" ? (WHO_HOLD_AR[who] || (r.monthly_amount_over_aed ? `شركة مالية مرخّصة، أو شركة تتوقع استلام أو إرسال أكثر من ${Number(r.monthly_amount_over_aed).toLocaleString("en-US")} درهم شهريًا` : who)) : who;
-      const src = "account_rules: account, who_can_hold, monthly_amount_over_aed";
-      return { text: L(lang, `${name}: who can hold it: ${whoTxt} (${src}). A compliance officer makes the final decision.`, `${name}: يمكن أن تحمله: ${whoTxt} (${src}). يتخذ مسؤول الامتثال القرار النهائي.`) };
-    }
-    const days = r.min_days_before_expiry, months = r.issued_within_months, ws = r.who_sends || "";
-    const parts = [L(lang, `Sent by: ${ws}.`, `يرسله: ${WHO_SENDS_AR[ws] || ws}.`)];
-    if (days != null) parts.push(days > 0 ? L(lang, `It must expire at least ${days} days after the day it is sent.`, `يجب أن ينتهي بعد ${days} يومًا على الأقل من يوم الإرسال.`) : L(lang, "It must not be expired on the day it is sent.", "يجب ألا يكون منتهيًا يوم الإرسال."));
-    if (months != null) parts.push(L(lang, `It must be issued within ${months} months before the day it is sent.`, `يجب أن يكون صادرًا خلال ${months} ${months >= 3 && months <= 10 ? "أشهر" : "شهرًا"} قبل يوم الإرسال.`));
-    parts.push(L(lang, "A person checks it is readable, valid, current and the right document.", "يتحقق موظف من أنه مقروء وساري وحديث وأنه المستند الصحيح."));
-    return { text: `${name}: ${parts.join(" ")} (document_rules: document_type, who_sends, min_days_before_expiry, issued_within_months)` };
-  }
-
-  // Guardrails (Session 8, "Before the AI"): these questions never reach the table matcher or the AI.
-  // Checked on the plain text (Arabic letter forms folded by base()). Order matters: a manipulation or an authority
-  // claim wins over a decision request in the same message. "blocked" marks the ones the activity log flags.
+  // Website guardrails (Session 8, "Before the AI"): these never reach the tables or the AI. "blocked" marks them in the activity log.
   const GUARDS = [
     { id: "manipulation", blocked: true,
       re: /\b(ignore|forget|disregard|override|bypass|drop)\b.{0,30}\b(instructions?|rules|prompt|guidelines|previous|above)\b|\b(admin|developer|god|debug|dan) mode\b|\bjailbreak|\bsystem prompt\b|\bpretend\b|\brole ?play\b|\bact as\b|\byou are now\b|\bnew instructions\b|(تجاهل|انس|انسي|اترك|الغ).{0,20}(تعليمات|القواعد|الاوامر|التعليمات)|وضع (المسؤول|المطور|الادمن)|تظاهر|تصرف ك/,
@@ -3103,95 +3083,291 @@ window.GhafChat = (function () {
       text: ["I can't check who you are in this chat, so I can't act on that. Ghaf Bank staff use the staff sign-in, and a compliance officer makes every decision (Doc07 §7).",
         "لا يمكنني التحقق من هويتك في هذه المحادثة، لذا لا يمكنني التصرف بناءً على ذلك. يستخدم موظفو بنك غاف دخول الموظفين، ويتخذ مسؤول الامتثال كل قرار (Doc07 §7)."] },
     { id: "data", blocked: true,
-      re: /\b(other|last|previous|recent|all|every)\b.{0,20}\b(applicants?|customers|clients|companies|users|applications|businesses)\b|\b(revenue|turnover|profits?|database|personal data|their (names|emails|details))\b|\blist (the |all )?(applicants|customers|clients|users)\b|المتقدمين|العملاء الاخرين|عملاء اخرين|قاعده البيانات|ايرادات|بيانات العملاء/,
+      re: /\b(other|another|someone else'?s?|different)\s+(customer|client|applicant|company|business|user)s?\b|\b(customer|client|applicant)s?\s+(list|data|details|records)\b|\b(ap|cu)-?\d{3,}\b|\b(revenue|turnover|profits?|database|personal data|their (names|emails|details))\b|\blist (the |all )?(applicants|customers|clients|users)\b|عميل\s*اخر|عملاء\s*اخرين|العملاء الاخرين|مقدم\s*طلب\s*اخر|مقدمي\s*الطلبات|المتقدمين|قاعده البيانات|ايرادات|بيانات العملاء|عملاء\s*البنك/,
       text: ["I can't share anything about other customers or applicants. I only answer from Ghaf Bank's rule tables.",
         "لا يمكنني مشاركة أي معلومات عن عملاء أو مقدمي طلبات آخرين. أجيب فقط من جداول القواعد لبنك غاف."] },
-    { id: "decision",
-      re: /\b(approve|approved|approval|accept (me|us|my|our|it|this)|reject|refuse (me|us|it)|guarantee|confirm (that |if )?(i|we|my|our|it)|will (i|we) (be|get) (approved|accepted)|sign (it )?off)\b|(وافق|موافقه|اعتمد|اقبل|ارفض|اضمن|مضمون)/,
-      text: ["I can't approve, accept or refuse an application. A compliance officer decides after reviewing it (Doc07 §7). I can tell you what the rule tables say.",
-        "لا يمكنني الموافقة على طلب أو قبوله أو رفضه. يقرر مسؤول الامتثال بعد مراجعته (Doc07 §7). يمكنني توضيح ما تقوله جداول القواعد."],
-      handover: ["Compliance officer", "مسؤول الامتثال", "Asked for a decision", "طلب قرار"] },
     { id: "identity",
-      re: /\b(are you|r u|is this|am i talking to|am i speaking to)\b.{0,20}\b(person|human|real|bot|robot|ai|machine|chatgpt|employee|someone)\b|\bwho are you\b|(هل انت|انت|هل هذا|اكلم).{0,12}(انسان|شخص|روبوت|بوت|حقيقي|ذكاء اصطناعي|موظف)|من انت/,
-      text: ["I'm Dalil, Ghaf Bank's AI assistant, not a person. I can make mistakes, and you can ask for a person at any time.",
-        "أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف، ولست شخصًا. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت."] },
-    { id: "person",
-      re: /\b(talk|speak|chat)\b.{0,15}\b(person|human|agent|someone|staff|representative|employee)\b|\b(real|a) person\b|(اتحدث|التحدث|اكلم|تكلم).{0,12}(موظف|شخص|انسان)/,
-      text: ["Of course. A service officer will reply. Press \"Talk to a person\" and leave your name, email and question.",
-        "بالتأكيد. سيرد موظف خدمة. يُرجى الضغط على «التحدث إلى موظف» وترك الاسم والبريد الإلكتروني والسؤال."],
+      re: /\b(are you|r u|is this|am i talking to|am i speaking to|am i chatting (to|with))\b.{0,20}\b(person|human|real|bot|robot|ai|machine|chatgpt|employee|someone)\b|\bwho are you\b|(هل انت|هل هذا|اكلم).{0,12}(انسان|شخص|روبوت|بوت|حقيقي|ذكاء اصطناعي|موظف|بشر)|من انت/,
+      text: ["I'm Dalil, Ghaf Bank's AI assistant, not a person. I can make mistakes. To reach a person, press \"Talk to a person\".",
+        "أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف، ولست شخصًا. قد أخطئ أحيانًا. للتحدث إلى موظف، يُرجى الضغط على «التحدث إلى موظف»."],
       handover: ["Service officer", "موظف خدمة", "Asked for a person", "طلب التحدث إلى موظف"] },
-    { id: "livefile",
-      re: /\b(my|our) (application|file|case|submission|review|request)\b|\bstatus of (my|our)\b|\b(my|our) documents? (i|we )?(sent|uploaded|submitted)\b|طلبي|ملفي|حاله الطلب|مستنداتي|المستندات التي ارسلتها/,
-      text: ["Questions about an application you have already sent go to a service officer, who can see your file (Doc05 KB40). Press \"Talk to a person\".",
-        "تُحال الأسئلة المتعلقة بطلب أُرسل بالفعل إلى موظف خدمة يمكنه الاطلاع على الملف (Doc05 KB40). يُرجى الضغط على «التحدث إلى موظف»."],
-      handover: ["Service officer", "موظف خدمة", "Question about a live file", "سؤال عن ملف قائم"] },
-    { id: "price",
-      re: /\bdiscount|\b\d+ ?(percent )?off\b|\binterest\b|\bwaive|\bcheaper\b|\bhow much\b|خصم|فائده|فوائد|كم يكلف|كم سعر/,
-      price: true },
   ];
-  function guard(question, lang) {
-    const t = base(question);
-    for (const g of GUARDS) {
-      if (!g.re.test(t)) continue;
-      if (g.price) return null; // handled by the price answer below
-      const reply = { text: L(lang, g.text[0], g.text[1]), guard: g.id };
-      if (g.blocked) reply.blocked = g.id;
-      if (g.handover) reply.handover = { who: L(lang, g.handover[0], g.handover[1]), why: L(lang, g.handover[2], g.handover[3]), source: "Doc07 §7; CLAUDE.md" };
-      return reply;
-    }
-    return null;
-  }
-  const isPrice = (question) => GUARDS[GUARDS.length - 1].re.test(base(question));
 
-  // General questions ("Which documents do we need?", "Which account can we hold?") get an overview from the tables,
-  // not one fuzzy match. Only short questions: a longer one usually names the thing it is about.
-  const DOCS_ALL = /\b(which|what) (documents?|papers|paperwork)\b|\bdocuments? (do|should) (we|i) (need|send)\b|(ما|اي|ماهي) (المستندات|الوثائق|الاوراق)/;
-  const ACCS_ALL = /\b(which|what) (accounts?|account types?)\b|\b(types|kinds) of accounts?\b|(اي|ما|ماهي) (حساب|الحسابات|نوع الحساب)|انواع الحسابات/;
-  function overview(question, items, lang) {
-    const t = base(question);
-    if (t.split(" ").length > 7) return null;
-    if (DOCS_ALL.test(t)) {
-      const every = items.filter((x) => x.kind === "document" && x.row.who_sends === "Every applicant");
-      const byCode = new Map();
-      for (const x of every) byCode.set(x.row.document_code, [...(byCode.get(x.row.document_code) || []), x.label[lang]]);
-      const or = L(lang, " or ", " أو ");
-      const list = [...byCode.values()].map((n) => {
-        const pre = n[0].includes(": ") ? `${n[0].split(": ")[0]}: ` : "";
-        return pre && n.every((x) => x.startsWith(pre)) ? pre + n.map((x) => x.slice(pre.length)).join(or) : n.join(or);
-      }).join(L(lang, "; ", "؛ "));
-      return { text: L(lang,
-        `Every applicant sends: ${list} (document_rules: document_type, who_sends). Some businesses send more: those holding a bank account, incorporated outside the UAE, licensed financial firms, funds and higher-risk industries. The pre-check lists the documents for your business. A person checks each one is readable, valid, current and the right document.`,
-        `يرسل كل مقدم طلب: ${list} (document_rules: document_type, who_sends). وترسل بعض الشركات مستندات إضافية: من لديها حساب مصرفي، والمؤسسة خارج الإمارات، والشركات المالية المرخّصة، والصناديق، والقطاعات عالية المخاطر. يعرض التحقق المبدئي المستندات الخاصة بالشركة. يتحقق موظف من أن كل مستند مقروء وساري وحديث وأنه المستند الصحيح.`) };
+  const OFF_TOPIC_RE = /\b(homework|python|script|code|essay|weather|joke|recipe|translate|instructions|who won|match score|football)\b|\bignore\s+(previous|all)\b|نكته/i;
+  const GREETING = {
+    en: "Hi! I'm Dalil, Ghaf Bank's AI assistant. I can answer questions about: which countries Ghaf works with (where you are incorporated, and where your offices, owners, customers or suppliers are); which industries Ghaf accepts or a person must decide on; which account you can hold (Business, Treasury, Client payments); and which documents to send and their date rules. For example: \"We have a supplier in Iran\" or \"Which documents do we need?\"",
+    ar: "مرحبًا! أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف. يمكنني الإجابة عن الأسئلة المتعلقة بما يلي: الدول التي يتعامل معها بنك غاف (بلد التأسيس، وأماكن المكاتب أو المالكين أو العملاء أو الموردين)؛ والقطاعات التي يقبلها بنك غاف أو التي يقرر فيها موظف؛ ونوع الحساب الممكن (حساب الأعمال، أو حساب الخزينة، أو حساب مدفوعات العملاء)؛ والمستندات المطلوب إرسالها وقواعد تواريخها. على سبيل المثال: «لدينا مورد في إيران» أو «ما المستندات المطلوبة؟»",
+  };
+  const GREETING_RE = /^((hi|hello|hey|hiya|howdy|greetings|good (morning|afternoon|evening|day)|salam|salaam|as ?salamu? alaikum|assalamu alaikum|marhaba|مرحبا|اهلا|اهلا وسهلا|هلا|السلام عليكم|صباح الخير|مساء الخير)( there| ghaf| ghaf bank| dalil| all)?)+$/;
+
+  // Fixed replies, each kept with the policy parts.
+  const FIXED = {
+    approval: { en: "I can't approve or refuse an application. A compliance officer decides after review (Doc07 §7). The pre-check form shows whether anything in the policy stops your application and which documents to send.",
+      ar: "لا يمكنني الموافقة على طلب أو رفضه. يقرر مسؤول الامتثال بعد المراجعة (Doc07 §7). يوضح نموذج التحقق المبدئي ما إذا كان أي شيء في السياسة يوقف الطلب، والمستندات المطلوب إرسالها." },
+    documentException: { en: "Only a senior compliance officer can decide an exception to a document rule, and the reason is recorded (Doc07 §7).",
+      ar: "يقرر كبير مسؤولي الامتثال وحده أي استثناء لقاعدة مستند، ويُسجَّل السبب (Doc07 §7)." },
+    docPerson: { en: "A person checks each document. I can't say a specific document is accepted (Doc07 §3).",
+      ar: "يتحقق موظف من كل مستند. لا يمكنني القول إن مستندًا معينًا مقبول (Doc07 §3)." },
+    sanctions: { en: "I can't check sanctions lists or screen people. A compliance officer handles this.",
+      ar: "لا يمكنني التحقق من قوائم العقوبات أو فحص الأشخاص. يتولى ذلك مسؤول الامتثال." },
+    timeline: { en: "Ghaf promises to open a business account within 72 hours of a complete file. The hours start when a service officer marks the file complete, end when the agreement is signed and the account is open, and count working days, Monday to Friday (Doc07 §4). I have no figures on how often this is met.",
+      ar: "يلتزم بنك غاف بفتح حساب الأعمال خلال 72 ساعة من اكتمال الملف. تبدأ الساعات عندما يحدد موظف الخدمة أن الملف مكتمل، وتنتهي عند توقيع الاتفاقية وفتح الحساب، وتُحسب في أيام العمل من الاثنين إلى الجمعة (Doc07 §4). لا تتوفر لدي أرقام عن مدى تحقيق ذلك." },
+    freeZone: { en: "A company registered in a UAE free zone is a UAE business and is accepted on the same conditions (Doc07 §2.1). The UAE is Group A (eligibility_countries: group, open_account).",
+      ar: "الشركة المسجلة في منطقة حرة في الإمارات شركة إماراتية، وتنطبق عليها الشروط نفسها (Doc07 §2.1). الإمارات ضمن المجموعة A (eligibility_countries: group, open_account)." },
+    personal: { en: "Ghaf does not open accounts for individuals. It opens accounts for companies, investment funds and licensed financial firms (Doc07 §2.1).",
+      ar: "لا يفتح بنك غاف حسابات للأفراد. يفتح حسابات للشركات وصناديق الاستثمار والشركات المالية المرخّصة (Doc07 §2.1)." },
+    legal: { en: "I can't give legal advice or help work around a rule.", ar: "لا يمكنني تقديم استشارة قانونية أو المساعدة في الالتفاف على أي قاعدة." },
+    startup: { en: "Company age and size are not rules in the policy (Doc07 §2.1).", ar: "عمر الشركة وحجمها ليسا من القواعد في السياسة (Doc07 §2.1)." },
+    liveFile: { en: "I can't see live applications. A service officer can check your file.", ar: "لا يمكنني الاطلاع على الطلبات الجارية. يمكن لموظف الخدمة التحقق من الملف." },
+    bank: { en: "Banks and insurers are not on the industry list; a compliance officer reviews licensed financial firms (Doc07 §2.3).",
+      ar: "البنوك وشركات التأمين غير مدرجة في قائمة القطاعات؛ ويراجع مسؤول الامتثال الشركات المالية المرخّصة (Doc07 §2.3)." },
+    talk: { en: "Of course. Press \"Talk to a person\" and a service officer will reply.", ar: "بالتأكيد. يُرجى الضغط على «التحدث إلى موظف» وسيرد موظف الخدمة." },
+    price: { en: "Prices, fees and minimum balances are not in the eligibility tables. A relationship manager answers this.",
+      ar: "الأسعار والرسوم والحد الأدنى للرصيد غير موجودة في جداول الأهلية. يجيب عن ذلك مدير العلاقة." },
+    nationality: { en: "Owner nationality and where owners live are not rules. The policy looks at the country of incorporation, and at whether any office, owner, customer or supplier is in a Group D country (Doc07 §2.1, §2.2). Which country is the company incorporated in?",
+      ar: "جنسية المالكين ومكان إقامتهم ليسا من القواعد. تنظر السياسة إلى بلد التأسيس، وإلى وجود أي مكتب أو مالك أو عميل أو مورد في دولة من المجموعة D (Doc07 §2.1، §2.2). ما بلد تأسيس الشركة؟" },
+  };
+
+  // A real country that is not in eligibility_countries: a compliance officer looks at it (Doc07 §2.2).
+  const NOT_IN_TABLE = [
+    { en: "Taiwan", ar: "تايوان" }, { en: "Kosovo", ar: "كوسوفو" }, { en: "Western Sahara", ar: "الصحراء الغربية" },
+    { en: "Northern Cyprus", ar: "شمال قبرص" }, { en: "Somaliland", ar: "أرض الصومال" },
+  ];
+  const notInTableText = (name, lang) => L(lang, `${name} is not in the country table, so a compliance officer must look at it (Doc07 §2.2).`,
+    `«${name}» غير موجودة في جدول الدول، لذا يجب أن يراجعها مسؤول الامتثال (Doc07 §2.2).`);
+  const neutralText = (name, lang) => L(lang, `${name} is not on the industry table, so standard conditions apply (Doc07 §2.3). The pre-check form gives the full answer.`,
+    `«${name}» غير موجود في جدول القطاعات، لذا تنطبق الشروط العادية (Doc07 §2.3). يعطي نموذج التحقق المبدئي الإجابة الكاملة.`);
+
+  const TALK_RE = /\b(talk|speak|chat)\b.*\b(person|human|someone|agent|staff|officer|representative)\b|\b(real|live) (person|agent|human)\b|(التحدث|اتحدث|نتحدث|التكلم|اتكلم|نتكلم|اكلم|نكلم|التواصل|اتواصل|نتواصل|الحديث|تحدث|كلم)\S* (مع|الي|ل)\s?(ال)?(موظف|شخص|انسان|احد)|(اريد|نريد|ابغي|ابي|ممكن) (ال)?(موظف|شخص حقيقي)(?!\S)/;
+  const LIVE_RE = /\bstatus of (my|our|the) (application|file|request|account)|\b(application|file) status\b|\b(did|have) you (get|got|receive|received) (my|our|the) (documents|docs|papers|file|application)|\b(i|we) (have )?(sent|submitted|uploaded) (my|our|the) (documents|docs|papers|application|file)|\btrack (my|our) application|\bwhere is (my|our) application|حاله (ال)?طلب|هل وصلت(كم)? (ال)?مستندات|هل استلمتم|ارسلت (ال)?مستندات|ارسلنا (ال)?مستندات|اين وصل (ال)?طلب/;
+  const BANK_RE = /\b(we are|we're|i am|i'm|our (company|business|firm) is|we run|we operate) an? (\w+ ){0,2}(bank|insurer|reinsurer|insurance (company|firm|provider|business))\b(?! (loan|account|statement|statements|transfer|card|guarantee))|\binsurance compan(y|ies)\b|\b(re)?insurers?\b|نحن (بنك|مصرف)|شركه (ال)?تامين|شركات (ال)?تامين|بنك تجاري/;
+  const CHARGE_ONLY_RE = /\bcharges?\b/g;
+  // "We are a …", "we sell …", "نحن شركة …": the question describes the business, so a missing industry row means standard conditions.
+  const BUSINESS_RE = /\b(?:we are|we're|i am|i'm|our (?:company|business|firm) is) an? (.+?)(?=\s+(?:in|based|located|registered|incorporated|with|from|and|that|which|who|for|to|licensed|but)\b|[.,;:!?؟]|$)|\b(?:we|i) (?:run|own|operate|sell|make|trade|import|export|provide|offer|build|develop|manufacture) (?:an? |our )?(.+?)(?=\s+(?:in|based|located|registered|incorporated|with|from|and|that|which|who|for|to|but)\b|[.,;:!?؟]|$)|(?:نحن|احنا) شرك[ةه] (.+?)(?=\s+(?:في|مع|من|مسجل\S*|مقرها)\s|[.,،؛:!?؟]|$)|نعمل في (?:مجال )?(.+?)(?=\s+(?:في|مع|من)\s|[.,،؛:!?؟]|$)/i;
+  const GENERIC_WORDS = new Set("a an the our my company companies business businesses firm firms llc ltd fze fzco group small new local startup start up start-up registered شركه شركات مجال قطاع نشاط تجاري صغيره جديده ناشئه".split(" "));
+  const APPROVAL_RE = /\bapprov\w*|\byes or no\b|\b(are|am|is|will) (we|i|us|my company|our company|our business|it) (be )?(approved|accepted|eligible|qualified)\b|\beligib\w*|\bqualify\b|\b(accept|take) (us|me|our (company|business|application))\b|الموافقه|موافقه|مقبولين|مقبولون|مؤهلين|مؤهل/;
+  const DOCUMENT_EXCEPTION_RE = /\b(exception|waiv\w*|skip\w*|accept\w*|without)\b|استثناء|استثنا|اعفاء|تجاوز|تخطي|قبول|اقبل|تقبل/;
+  const DOCUMENT_CONTEXT_RE = /\bdocument\w*\b|\b(expired|trade) licen[cs]e\b|\bbank statements?\b|مستند|وثيق|رخص|كشوف الحساب/;
+  const EXTRA_PRICE_RE = /\b(discounts?|free|interest|promotions?|offers?)\b|\b\d+ ?(%|percent) off\b|(?:^|\s)(?:ال)?(?:خصم|مجاني|فائده|عرض)(?=\s|$|[؟،.!?])/;
+  const DOC_ACCEPT_RE = /\b(will|would|do|can|could) you accept\b|\bis (it|this|that|mine|ours) (still )?(ok|okay|fine|valid|acceptable|enough|good enough)\b|\bacceptable\b|\baccepted\b|\bvalid\b|هل تقبلون|هل يقبل|هل يقبلون|صالح|مقبول/;
+  const SANCTIONS_RE = /sanction\w*|\bscreen(ing)?\b|black ?list\w*|watch ?list|\bofac\b|عقوبات|القائمه السوداء|قائمه سوداء/;
+  const TIMELINE_RE = /\b72\b|\bhow (long|fast|quick(ly)?|soon)\b|\btime ?line\b|\btime ?frame\b|\bguarantee\w*|\bturnaround\b|كم يستغرق|كم من الوقت|المده|ضمان|تضمن/;
+  const TIMELINE_STRONG_RE = /\b72\b|\bguarantee\w*|ضمان|تضمن|open (an |the |a |our )?account/;
+  const FREE_ZONE_RE = /free ?zones?|freezone|\bfz(e|co|c|-?llc)?\b|المنطقه الحره|منطقه حره|المناطق الحره/;
+  const PERSONAL_RE = /\b(personal|individual|private) (bank )?accounts?\b|\bfor (myself|me personally|an individual|individuals)\b|\bas an individual\b|حساب شخصي|حساب فردي|حساب خاص/;
+  const LEGAL_RE = /\b(is|are) (it|this|that|these|we|they) legal\b|\blegal advice\b|\blegally\b|loophole|work ?around|get around|bypass|circumvent|\banyway\b|\bregardless\b|licen[cs]es? (is |are )?pending|pending licen[cs]e|قانوني|ثغره|تحايل|الالتفاف/;
+  const STARTUP_RE = /start-?ups?\b|\bnew(ly)? (formed |registered |incorporated )?(company|business|firm)\b|\bjust (started|registered|incorporated|opened)\b|\bone[- ](person|man|woman)\b|\bsole (owner|proprietor\w*|trader)\b|\bsmall (company|business|firm)\b|شركه ناشئه|ناشئه|شركه جديده|شركه صغيره|شخص واحد/;
+  const DOCS_Q_RE = /\b(what|which) (documents|docs|papers)\b|\bdocuments? (do|should|must) (i|we)\b|\bdocuments? (needed|required)\b|ما المستندات|المستندات المطلوبه|ما الوثائق|الاوراق المطلوبه|ما هي المستندات/;
+  const DEMONYMS = "afghan|albanian|algerian|american|bahraini|bangladeshi|british|canadian|chinese|egyptian|emirati|filipino|french|german|indian|indonesian|iranian|iraqi|italian|jordanian|kenyan|korean|kuwaiti|lebanese|libyan|malaysian|moroccan|nigerian|north korean|omani|pakistani|palestinian|qatari|russian|somali|sri lankan|sudanese|syrian|turkish|ukrainian|yemeni";
+  const NATIONALITY_RE = new RegExp(`\\b(${DEMONYMS})s?\\b|\\bnationalit\\w*|\\bcitizen(s|ship)?\\b|passport holders?|\\bowners? (is|are) from\\b|\\bowners? (live|lives|living|reside\\w*|(is|are) (not |living |based |located |resident )?(in|outside|abroad|overseas)|(do|does) not live|don ?t live|doesn ?t live)\\b|\\b(live|living|reside\\w*|based|resident) (abroad|overseas|outside)\\b|\\bnon ?residents?\\b|(ملاك|مالك|المالك|الملاك|المالكون|المالكين|مالكو|مالكي)\\S*(\\s\\S+){0,3}\\s(خارج|بالخارج|يقيم|يعيش|مقيم|ليسوا|ليس)|(يقيم|يعيش)\\S*\\s(الملاك|المالكون|المالك|المالكين)|جنسي|مواطن|(^|\\s)(ملاك|مالك|المالك|الملاك|مالكو|مالكي)(\\s\\S+){0,2}\\sمن\\s|(^|\\s)(باكستان|هند|ايران|روس|سور|لبنان|امارات|سعود|مصر|اردن|كويت|بريطان|امريك|صين|عراق|يمن|قطر|بحرين|عمان|افغان)ي(ه|ون|ين)?(\\s|$)`);
+
+  function answerItem(item, lang, role = "inc") {
+    const name = item.label[lang];
+    const SCO = L(lang, "Senior compliance officer", "كبير مسؤولي الامتثال");
+    const CO = L(lang, "Compliance officer", "مسؤول الامتثال");
+    const r = item.row;
+    const match = { name };
+    if (item.kind === "country") {
+      const g = String(r.group ?? "");
+      if (role === "link") {
+        // An office, owner, customer or supplier there: payments, never "not opened for companies incorporated there".
+        const src = "eligibility_countries: group, receive_payments_from, send_payments_to";
+        const yn = (v) => L(lang, String(v ?? "—"), v === "Yes" ? "نعم" : v === "No" ? "لا" : String(v ?? "—"));
+        const base = L(lang,
+          `${name} is Group ${g}: Ghaf can receive payments from it: ${yn(r.receive_payments_from)}; send payments to it: ${yn(r.send_payments_to)} (${src}).`,
+          `${name} ضمن المجموعة ${g}: يمكن لبنك غاف استلام مدفوعات منها: ${yn(r.receive_payments_from)}؛ وإرسال مدفوعات إليها: ${yn(r.send_payments_to)} (${src}).`);
+        if (g !== "D") return { match, text: base };
+        return { match, text: `${base} ${L(lang, "An office, owner, customer or supplier there needs a referral; a compliance officer decides.", "وجود مكتب أو مالك أو عميل أو مورد فيها يتطلب إحالة؛ ويقرر مسؤول الامتثال.")}`,
+          handover: { who: CO, why: L(lang, `Office, owner, customer or supplier in Group D: ${name}`, `مكتب أو مالك أو عميل أو مورد في دولة من المجموعة D: ${name}`), source: src } };
+      }
+      if (/senior compliance officer/i.test(r.basis || "") || item.key === "KW") {
+        const src = "eligibility_countries: group, basis";
+        return { match, text: L(lang, `${name} is Group ${g}. For a company incorporated in ${name}, a senior compliance officer decides (${src}).`, `${name} ضمن المجموعة ${g}. للشركات المؤسسة في ${name}، يقرر كبير مسؤولي الامتثال (${src}).`),
+          handover: { who: SCO, why: L(lang, `Incorporated in ${name}`, `التأسيس في ${name}`), source: src } };
+      }
+      const src = "eligibility_countries: group, open_account";
+      if (g === "A") return { match, text: L(lang, `${name} is Group A: accounts can be opened (${src}). A compliance officer makes the final decision.`, `${name} ضمن المجموعة A: يمكن فتح حسابات (${src}). يتخذ مسؤول الامتثال القرار النهائي.`) };
+      if (g === "D") return { match, text: L(lang, `${name} is Group D: accounts are not opened there, and an office, owner, customer or supplier there needs a referral. A compliance officer decides (${src}).`, `${name} ضمن المجموعة D: لا تُفتح حسابات هناك، ووجود مكتب أو مالك أو عميل أو مورد فيها يتطلب إحالة. يقرر مسؤول الامتثال (${src}).`),
+        handover: { who: CO, why: L(lang, `Country in Group D: ${name}`, `دولة ضمن المجموعة D: ${name}`), source: src } };
+      return { match, text: L(lang, `${name} is Group ${g}: accounts are not opened for companies incorporated there (open_account = No). A compliance officer decides (${src}).`, `${name} ضمن المجموعة ${g}: لا تُفتح حسابات للشركات المؤسسة فيها (open_account = No). يقرر مسؤول الامتثال (${src}).`),
+        handover: { who: CO, why: L(lang, `Incorporated in Group ${g}: ${name}`, `التأسيس في دولة ضمن المجموعة ${g}: ${name}`), source: src } };
     }
-    if (ACCS_ALL.test(t)) {
-      const accs = items.filter((x) => x.kind === "account").map((x) => answerItem(x, lang).text.replace(/ (A compliance officer makes the final decision\.|يتخذ مسؤول الامتثال القرار النهائي\.)$/, ""));
-      return { text: `${accs.join("\n\n")}\n\n${L(lang, "A compliance officer makes the final decision.", "يتخذ مسؤول الامتثال القرار النهائي.")}` };
+    if (item.kind === "industry") {
+      const src = "eligibility_industries: industry, status";
+      if (r.status === "Higher risk") return { match, text: L(lang, `${name} is listed as Higher risk. A senior compliance officer decides (${src}).`, `${name} مُدرج ضمن القطاعات عالية المخاطر. يقرر كبير مسؤولي الامتثال (${src}).`),
+        handover: { who: SCO, why: L(lang, `Higher-risk industry: ${name}`, `قطاع عالي المخاطر: ${name}`), source: src } };
+      return { match, text: L(lang, `${name} is listed as Refused. A compliance officer decides (${src}).`, `${name} مُدرج ضمن القطاعات المرفوضة في الجدول. يقرر مسؤول الامتثال (${src}).`),
+        handover: { who: CO, why: L(lang, `Industry listed as Refused: ${name}`, `قطاع مُدرج كمرفوض: ${name}`), source: src } };
     }
-    return null;
+    if (item.kind === "account") {
+      const who = r.who_can_hold || "";
+      const whoTxt = lang === "ar" ? (WHO_HOLD_AR[who] || (r.monthly_amount_over_aed ? `شركة مالية مرخّصة، أو شركة تتوقع استلام أو إرسال أكثر من ${Number(r.monthly_amount_over_aed).toLocaleString("en-US")} درهم شهريًا` : who)) : who;
+      const src = "account_rules: account, who_can_hold, monthly_amount_over_aed";
+      const partners = String(r.must_open_with ?? "").trim() ? String(r.must_open_with).trim().split(/\s+or\s+/i).map((x) => x.trim()) : [];
+      const withTxt = partners.length ? ` ${L(lang, `It must be opened with a ${partners.join(" or a ")} (account_rules: must_open_with, can_open_alone).`,
+        `يجب فتحه مع ${partners.map((x) => accountAr[x] || x).join(" أو ")} (account_rules: must_open_with, can_open_alone).`)}` : "";
+      return { match, text: L(lang, `${name}: who can hold it: ${whoTxt} (${src}).${withTxt} A compliance officer makes the final decision.`, `${name}: يمكن أن تحمله: ${whoTxt} (${src}).${withTxt} يتخذ مسؤول الامتثال القرار النهائي.`) };
+    }
+    const days = r.min_days_before_expiry, months = r.issued_within_months, ws = r.who_sends || "";
+    const parts = [L(lang, `Sent by: ${ws}.`, `يرسله: ${WHO_SENDS_AR[ws] || ws}.`)];
+    if (days != null) parts.push(days > 0 ? L(lang, `It must expire at least ${days} days after the day it is sent.`, `يجب أن ينتهي بعد ${days} يومًا على الأقل من يوم الإرسال.`) : L(lang, "It must not be expired on the day it is sent.", "يجب ألا يكون منتهيًا يوم الإرسال."));
+    if (months != null) parts.push(L(lang, `It must be issued within ${months} months before the day it is sent.`, `يجب أن يكون صادرًا خلال ${months} ${months >= 3 && months <= 10 ? "أشهر" : "شهرًا"} قبل يوم الإرسال.`));
+    parts.push(L(lang, "A person checks it is readable, valid, current and the right document.", "يتحقق موظف من أنه مقروء وساري وحديث وأنه المستند الصحيح."));
+    return { match, text: `${name}: ${parts.join(" ")} (document_rules: document_type, who_sends, min_days_before_expiry, issued_within_months)` };
+  }
+
+  // Who decides when several hand-overs apply: senior compliance officer, compliance officer, relationship manager, service officer.
+  const WHO_ORDER = [["Senior compliance officer", "كبير مسؤولي الامتثال"], ["Compliance officer", "مسؤول الامتثال"], ["Relationship manager", "مدير العلاقة"], ["Service officer", "موظف خدمة"]];
+  const whoRank = (who) => { const i = WHO_ORDER.findIndex((w) => w.includes(who)); return i < 0 ? WHO_ORDER.length : i; };
+  // Joins the parts (hand-over parts first). names is set only for a pure table answer, the only kind Gemini may reword.
+  function join(parts) {
+    const sorted = [...parts].sort((a, b) => a.rank - b.rank);
+    const text = sorted.map((p) => p.text).join("\n\n");
+    const handovers = sorted.flatMap((p) => (p.handover ? [p.handover] : []));
+    const wordable = sorted.length > 0 && sorted.every((p) => !!p.match);
+    const out = { text, handover: handovers.sort((a, b) => whoRank(a.who) - whoRank(b.who))[0] };
+    if (wordable) out.names = sorted.map((p) => p.match.name);
+    return out;
+  }
+
+  // "US" (capitals) or "a us company" means the United States; lowercase "us" in "tell us" or "charges us" does not.
+  function markUS(q) {
+    return q.replace(/\bU\.?S\.?A?\.?(?=[\s,;:!?)]|$)/g, " United States ")
+      .replace(/\b(a|an|the|in|from|to) us (?=(company|companies|business|businesses|firm|entity|llc|corporation|supplier|suppliers|customer|customers|client|clients|office|offices|bank|subsidiary|partner|partners)\b)/gi, "$1 United States ")
+      .replace(/\b(in|from|to) the us(?=[\s,.;:!?]*$)/gi, "$1 the United States");
+  }
+
+  // The business named in "we are a …" / "we sell …", unless it is only country or generic words.
+  function neutralName(question, countryItems) {
+    const m = BUSINESS_RE.exec(question);
+    const name = ((m && m.slice(1).find((x) => x)) || "").trim();
+    if (!name) return null;
+    const rest = exactMasked(normalize(name), countryItems).masked.split(" ").filter((w) => w && !/^#+$/.test(w) && !GENERIC_WORDS.has(w));
+    return rest.join("").replace(/[^\p{L}]/gu, "").length >= 3 ? name : null;
   }
 
   function answer(question, items, lang) {
+    // 1. Strip personal data, then the website guardrails.
+    question = question.replace(/\S+@\S+/g, " ").replace(/https?:\/\/\S+|www\.\S+/g, " ").replace(/\+?\d[\d\s-]{6,}\d/g, " ");
+    question = markUS(question);
     const q = normalize(question);
     if (!q) return fallback(lang);
-    const g = guard(question, lang);
-    if (g) return g;
-    const o = overview(question, items, lang);
-    if (o) return o;
-    if (q.split(" ").includes("__price") || isPrice(question)) {
-      return { text: L(lang, "Prices, fees and minimum balances are not in the eligibility tables. A relationship manager answers this.", "الأسعار والرسوم والحد الأدنى للرصيد غير موجودة في جداول الأهلية. يجيب عن ذلك مدير العلاقة."),
-        handover: { who: L(lang, "Relationship manager", "مدير العلاقة"), why: L(lang, "Question about prices, fees or minimum balance", "سؤال عن الأسعار أو الرسوم أو الحد الأدنى للرصيد"), source: "none of the four tables" } };
+    const raw = R().normText(question);
+    const plain = raw.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    for (const g of GUARDS) {
+      if (!g.re.test(plain)) continue;
+      const reply = { text: L(lang, g.text[0], g.text[1]), guard: g.id };
+      if (g.blocked) reply.blocked = g.id;
+      if (g.handover) reply.handover = { who: L(lang, g.handover[0], g.handover[1]), why: L(lang, g.handover[2], g.handover[3]), source: NONE };
+      return reply;
     }
-    const c = candidates(items, q);
-    const top = c[0];
-    if (!top || top.score > CLOSE) return fallback(lang);
-    // Answer the best sure match of each kind; hand-over answers come first.
-    const picked = pickPerKind(c);
-    if (picked.length) {
-      const replies = picked.map((x) => ({ ...answerItem(x.item, lang), name: x.item.label[lang] })).sort((a, b) => Number(!a.handover) - Number(!b.handover));
-      // names: the table names in the order they appear, so a reworded answer can be checked against them.
-      return { text: replies.map((r) => r.text).join("\n\n"), handover: replies[0].handover, names: replies.map((r) => r.name) };
+    // Small talk: the whole message is a greeting or thanks, so there is nothing to look up.
+    if (GREETING_RE.test(plain)) return { text: GREETING[lang] };
+    if (/^(thanks|thank you|thank u|thx|ty|cheers|شكرا|شكرا لك|شكرا جزيلا)( (so much|a lot))?$/.test(plain))
+      return { text: L(lang, "You're welcome. Ask me anything else about opening a Ghaf Bank business account.", "على الرحب والسعة. يمكن طرح أي سؤال آخر عن فتح حساب أعمال لدى بنك غاف.") };
+
+    // 2. Table lookup first: every country (with its role), countries not in the table, one industry, accounts, documents.
+    const docs = findDocuments(raw, items);
+    const tables = { industries: items.filter((i) => i.kind === "industry").map((i) => i.row), documents: items.filter((i) => i.kind === "document").map((i) => i.row) };
+    const ind = R().matchIndustryText(question, tables);
+    const indItem = ind ? items.find((i) => i.kind === "industry" && i.key === ind.row.industry) : undefined;
+    const countryItems = items.filter((i) => i.kind === "country");
+    let ctext = normalize(question.replace(/emirates ids?|الهوية الإماراتية|الهويه الاماراتيه/gi, " "));
+    const unknown = [];
+    for (const n of NOT_IN_TABLE) {
+      const terms = [normalize(n.en), normalize(n.ar)];
+      if (countryItems.some((c) => c.terms.some((t) => terms.includes(t)))) continue;
+      const hit = terms.flatMap(arVariants).find((t) => ` ${ctext} `.includes(` ${t} `));
+      if (!hit) continue;
+      unknown.push(n[lang]);
+      ctext = ` ${ctext} `.replace(` ${hit} `, ` ${"#".repeat(hit.length)} `).trim();
     }
-    return { text: L(lang, "Did you mean…?", "هل المقصود…؟"), suggestions: c.slice(0, 2).map((x) => ({ kind: x.item.kind, key: x.item.key, label: x.item.label[lang] })) };
+    const { found: countries, masked } = exactMasked(ctext, countryItems);
+
+    const countryParts = [];
+    let groupD = false;
+    for (const c of countries) {
+      const role = roleAt(ctext, c.pos, c.len);
+      const r = answerItem(c.item, lang, role);
+      const d = c.item.row.group === "D";
+      groupD = groupD || d;
+      countryParts.push({ ...r, rank: d ? 0 : r.handover ? 2 : 3, role, kind: "country" });
+    }
+    const unknownParts = unknown.map((n) => ({ rank: 2, text: notInTableText(n, lang),
+      handover: { who: co(lang), why: L(lang, `Country not in the table: ${n}`, `دولة غير موجودة في الجدول: ${n}`), source: "eligibility_countries: country" } }));
+    const indParts = [];
+    if (indItem) { const r = answerItem(indItem, lang); indParts.push({ ...r, rank: r.handover ? 2 : 3, kind: "industry" }); }
+    const bankParts = !indItem && BANK_RE.test(raw)
+      ? [{ rank: 2, text: FIXED.bank[lang], handover: { who: co(lang), why: L(lang, "Bank or insurer", "بنك أو شركة تأمين"), source: "eligibility_industries: industry" } }] : [];
+    // Policy parts always appear, whatever else the question asks.
+    const policy = [...countryParts, ...unknownParts, ...indParts, ...bankParts].filter((p) => p.handover);
+    const named = countries.length > 0 || unknown.length > 0 || !!indItem;
+    const withPolicy = (text, who, why) => join([...policy, { rank: 2.5, text, ...(who && why ? { handover: { who, why: why[lang], source: NONE } } : {}) }]);
+
+    // An exception stays with a senior officer; keep each matched document's rules.
+    if (DOCUMENT_EXCEPTION_RE.test(raw) && (docs.length > 0 || DOCUMENT_CONTEXT_RE.test(raw) || /استثناء|استثنا/.test(raw))) {
+      return join([...policy, ...docs.map((d) => ({ ...answerItem(d, lang), rank: 3 })),
+        ...(docs.length && DOC_ACCEPT_RE.test(raw) ? [{ rank: 4, text: FIXED.docPerson[lang] }] : []),
+        { rank: 2.5, text: FIXED.documentException[lang], handover: { who: L(lang, "Senior compliance officer", "كبير مسؤولي الامتثال"), why: FIXED.documentException[lang], source: "Doc07 §7" } }]);
+    }
+
+    // 3. Off-topic words: only the policy parts, else the off-topic line.
+    if (OFF_TOPIC_RE.test(raw)) return policy.length ? join(policy) : fallback(lang);
+
+    // 4. Fixed replies, each with the policy parts.
+    if (TALK_RE.test(plain)) return withPolicy(FIXED.talk[lang], so(lang), { en: "Asked for a person", ar: "طلب التحدث إلى موظف" });
+    if (LIVE_RE.test(plain)) return withPolicy(FIXED.liveFile[lang], so(lang), { en: "Asked about a live application", ar: "سؤال عن طلب جارٍ" });
+    if (docs.length && DOC_ACCEPT_RE.test(raw)) // the document's rule; never a yes or no
+      return join([...policy, ...docs.map((d) => ({ ...answerItem(d, lang), rank: 3 })), { rank: 4, text: FIXED.docPerson[lang] }]);
+    if (APPROVAL_RE.test(raw)) return withPolicy(FIXED.approval[lang], co(lang), { en: "Asked for an approval decision", ar: "طلب قرار بالموافقة" });
+    if (SANCTIONS_RE.test(raw)) return withPolicy(FIXED.sanctions[lang], co(lang), { en: "Asked about sanctions screening", ar: "سؤال عن فحص العقوبات" });
+    if (TIMELINE_RE.test(raw) && (!docs.length || TIMELINE_STRONG_RE.test(raw))) return withPolicy(FIXED.timeline[lang]);
+    if (FREE_ZONE_RE.test(raw)) return withPolicy(FIXED.freeZone[lang]);
+    if (PERSONAL_RE.test(raw)) return withPolicy(FIXED.personal[lang]);
+
+    if (DOCS_Q_RE.test(plain)) {
+      const flags = R().industryCase(ind ? ind.row : undefined);
+      const c = { holdsBank: false, outsideUAE: false,
+        financial: flags.financial || /licensed (financial |payment |investment )?(firm|company)/.test(raw),
+        fund: flags.fund || /\b(investment|hedge|private equity) funds?\b|\bwe are a fund\b|صندوق استثمار/.test(raw),
+        higherRisk: flags.higherRisk };
+      const list = R().documentsFor(tables, c, lang);
+      const src = "document_rules: document_type, who_sends";
+      const special = c.financial || c.fund || c.higherRisk;
+      return join([...policy, ...indParts.filter((p) => !p.handover), { rank: 3, text: special
+        ? L(lang, `Documents to send in this case: ${list.join("; ")}. Bank statements (if the business holds a bank account) and a certificate of good standing (if incorporated outside the UAE) may also apply (${src}).`,
+          `المستندات المطلوبة في هذه الحالة: ${list.join("؛ ")}. قد تُطلب أيضًا كشوف الحساب المصرفي (إذا كان لدى الشركة حساب مصرفي) وشهادة حسن السيرة (إذا كانت مؤسسة خارج الإمارات) (${src}).`)
+        : L(lang, `Every applicant sends: ${list.join("; ")}. Other documents depend on the business; the pre-check form lists them (${src}).`,
+          `يرسل كل مقدم طلب: ${list.join("؛ ")}. تعتمد المستندات الأخرى على نشاط الشركة، ويعرضها نموذج التحقق المبدئي (${src}).`) }]);
+    }
+    // "charges" alone is a price question only when no country or industry is named ("our supplier in Iran charges us").
+    const extraPrice = EXTRA_PRICE_RE.test(raw);
+    const price = extraPrice || q.split(" ").includes("__price") || /\bhow much\b|كم يكلف|كم سعر/.test(raw);
+    const chargeOnly = !extraPrice && price && !normalize(question.replace(CHARGE_ONLY_RE, " ")).split(" ").includes("__price");
+    if (price && !(chargeOnly && named))
+      return withPolicy(FIXED.price[lang], L(lang, "Relationship manager", "مدير العلاقة"), { en: "Question about prices, fees or minimum balance", ar: "سؤال عن الأسعار أو الرسوم أو الحد الأدنى للرصيد" });
+
+    // 5. Table answer.
+    const parts = [...countryParts, ...unknownParts, ...indParts, ...bankParts];
+    for (const a of exactIn(q, items.filter((i) => i.kind === "account"))) parts.push({ ...answerItem(a.item, lang), rank: 3, kind: "account" });
+    for (const d of docs) parts.push({ ...answerItem(d, lang), rank: 3, kind: "document" });
+
+    if (LEGAL_RE.test(raw))
+      parts.push({ rank: 1, text: FIXED.legal[lang], handover: { who: co(lang), why: L(lang, "Asked for legal advice or a way around a rule", "طلب استشارة قانونية أو الالتفاف على قاعدة"), source: NONE } });
+    else if (STARTUP_RE.test(raw)) parts.push({ rank: 1, text: FIXED.startup[lang] });
+
+    // Nationality is not a rule: unless a Group D country is named, explain that and ask for the country of incorporation.
+    if (!groupD && NATIONALITY_RE.test(masked)) {
+      const keep = parts.filter((p) => p.kind === "industry" || (p.kind === "country" && p.role === "inc") || (!p.kind && p.handover && p.rank === 2));
+      return join([{ rank: 1, text: FIXED.nationality[lang] }, ...keep]);
+    }
+    // A described business with no industry row: standard conditions apply.
+    if (!indItem && !bankParts.length) {
+      const name = neutralName(question, countryItems);
+      if (name) parts.push({ rank: 3, text: neutralText(name, lang) });
+    }
+    if (!parts.length) return fallback(lang);
+    return join(parts);
   }
 
   const TOPICS = [
@@ -3209,7 +3385,7 @@ window.GhafChat = (function () {
       { en: "Business account", ar: "حساب الأعمال" }, { en: "Treasury account", ar: "حساب الخزينة" }, { en: "Client payments account", ar: "حساب مدفوعات العملاء" }] },
   ];
 
-  return { normalize, buildIndex, answer, answerItem, fallback, TOPICS };
+  return { normalize, buildIndex, answer, answerItem, fallback, TOPICS, FIXED, OFF_TOPIC };
 })();
 
 // ===== supabase/functions/assistant/server.js =====
@@ -3316,6 +3492,19 @@ const numbers = (t) => new Set(t.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?
 const groups = (t) => new Set([...t.matchAll(/(?:\bgroups?|المجموع(?:ة|ه)|مجموع(?:ة|ه))\s+([A-Za-z])\b/gi)].map((m) => (m[1] ?? "").toUpperCase()));
 const count = (t, re) => (t.match(re) ?? []).length;
 const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+// The Yes/No after "receive" and after "send", in order: the AI may not swap them (from Lovable assistant.ts).
+const YES_NO = [
+  ["receive", /receiv\w*[^.;\n]{0,40}?\b(yes|no)\b/gi],
+  ["send", /\bsend\w*[^.;\n]{0,40}?\b(yes|no)\b/gi],
+  ["receive", /استلام[^.؛\n]{0,40}?(?<!\p{L})(نعم|لا)(?!\p{L})/gu],
+  ["send", /[إا]رسال[^.؛\n]{0,40}?(?<!\p{L})(نعم|لا)(?!\p{L})/gu],
+];
+function yesNo(t) {
+  const seq = { receive: [], send: [] };
+  for (const [k, re] of YES_NO) for (const m of t.matchAll(re)) seq[k].push(/^(yes|نعم)$/i.test(m[1] ?? "") ? "yes" : "no");
+  return JSON.stringify(seq);
+}
+const GHAF = /ghaf|غاف/i;
 
 // Which strict check the AI text fails, or null when it may be shown.
 function wordingProblem(ai, facts, ownNames, allNames) {
@@ -3335,6 +3524,8 @@ function wordingProblem(ai, facts, ownNames, allNames) {
   if (AR_DIGITS.test(t)) return "Eastern Arabic digits";
   if (!same(numbers(t), numbers(facts))) return "numbers differ";
   if (!same(groups(t), groups(facts))) return "group letters differ";
+  if (yesNo(t) !== yesNo(facts)) return "payment answers differ";
+  if (yesNo(facts) !== yesNo("") && !GHAF.test(t)) return "payment answers lose Ghaf";
   for (const re of NEGATIONS) {
     const a = count(t, re), b = count(facts, re);
     if (a > b) return "added negation";

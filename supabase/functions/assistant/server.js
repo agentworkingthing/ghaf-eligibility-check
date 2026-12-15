@@ -101,6 +101,19 @@ const numbers = (t) => new Set(t.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?
 const groups = (t) => new Set([...t.matchAll(/(?:\bgroups?|المجموع(?:ة|ه)|مجموع(?:ة|ه))\s+([A-Za-z])\b/gi)].map((m) => (m[1] ?? "").toUpperCase()));
 const count = (t, re) => (t.match(re) ?? []).length;
 const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+// The Yes/No after "receive" and after "send", in order: the AI may not swap them (from Lovable assistant.ts).
+const YES_NO = [
+  ["receive", /receiv\w*[^.;\n]{0,40}?\b(yes|no)\b/gi],
+  ["send", /\bsend\w*[^.;\n]{0,40}?\b(yes|no)\b/gi],
+  ["receive", /استلام[^.؛\n]{0,40}?(?<!\p{L})(نعم|لا)(?!\p{L})/gu],
+  ["send", /[إا]رسال[^.؛\n]{0,40}?(?<!\p{L})(نعم|لا)(?!\p{L})/gu],
+];
+function yesNo(t) {
+  const seq = { receive: [], send: [] };
+  for (const [k, re] of YES_NO) for (const m of t.matchAll(re)) seq[k].push(/^(yes|نعم)$/i.test(m[1] ?? "") ? "yes" : "no");
+  return JSON.stringify(seq);
+}
+const GHAF = /ghaf|غاف/i;
 
 // Which strict check the AI text fails, or null when it may be shown.
 function wordingProblem(ai, facts, ownNames, allNames) {
@@ -120,6 +133,8 @@ function wordingProblem(ai, facts, ownNames, allNames) {
   if (AR_DIGITS.test(t)) return "Eastern Arabic digits";
   if (!same(numbers(t), numbers(facts))) return "numbers differ";
   if (!same(groups(t), groups(facts))) return "group letters differ";
+  if (yesNo(t) !== yesNo(facts)) return "payment answers differ";
+  if (yesNo(facts) !== yesNo("") && !GHAF.test(t)) return "payment answers lose Ghaf";
   for (const re of NEGATIONS) {
     const a = count(t, re), b = count(facts, re);
     if (a > b) return "added negation";
