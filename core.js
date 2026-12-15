@@ -153,6 +153,8 @@ window.Ghaf = (function () {
   // ---------- Chat bubble ----------
   const C = window.GhafChat;
   const items = C.buildIndex(data);
+  // 20 AI wordings an hour per device. Past that the chat still answers every question (the rule answer is
+  // instant and free); it only stops asking Gemini to reword, which protects the free plan.
   const LIMIT = 20;
   function overLimit() {
     const now = Date.now();
@@ -199,7 +201,6 @@ window.Ghaf = (function () {
         chat.msgs.push({ from: "bot", text: I.page[pick].openChat });
         drawChat(); focusInput(); return;
       }
-      if (overLimit()) { push(q, { text: p.limit }); drawChat(); focusInput(); return; }
       const ql = /[؀-ۿ]/.test(q) ? "ar" : (/[a-z]/i.test(q) ? "en" : lang);
       const reply = C.answer(q, items, ql);
       const m = push(q, reply);
@@ -207,6 +208,7 @@ window.Ghaf = (function () {
       drawChat(); focusInput();
       // Then ask Gemini for friendlier wording, only while the decision owner has the AI switched on.
       if (!reply.names || !reply.names.length) return;
+      if (overLimit()) return; // over 20 AI wordings this hour on this device: the rule answer stays
       const msgs = chat.msgs;
       let aiOn = false;
       try { aiOn = (await DB.aiSetting()).ai_enabled; } catch { aiOn = false; }

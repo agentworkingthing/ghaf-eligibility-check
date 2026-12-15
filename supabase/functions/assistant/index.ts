@@ -3444,12 +3444,30 @@ async function aiEnabled() {
 }
 
 // Tries each model in order; a missing, busy (429/503) or slow model falls through to the next one.
+// Free-plan budget (Google AI Studio, free tier): Gemini 3.1 Flash Lite about 500 requests a day, Gemini 3 Flash 20 a day,
+// and a few requests a minute. Every call passes this gate first (migration_9.sql: gemini_gate), so the site stays under
+// Google's limits however many people use it. When a model's budget is used up it is skipped; with none left the
+// chat keeps its instant rule answer and a staff draft says the AI is busy.
+const GEMINI_BUDGET = { "gemini-3.1-flash-lite": { key: "lite", perMin: 12, perDay: 450 }, "gemini-3-flash-preview": { key: "flash", perMin: 4, perDay: 18 } };
+const OTHER_BUDGET = { key: "other", perMin: 4, perDay: 18 }; // GEMINI_MODEL secret, if set: kept small on purpose
+async function geminiAllowed(model) {
+  const b = GEMINI_BUDGET[model] ?? OTHER_BUDGET;
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  try {
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/gemini_gate`, { method: "POST", signal: AbortSignal.timeout(4000),
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ _model: b.key, _per_min: b.perMin, _per_day: b.perDay }) });
+    return res.ok && (await res.json()) === true;
+  } catch { return false; } // if the gate cannot be checked, Gemini is not called
+}
+
 async function gemini(system, user, models) {
   if (!(await aiEnabled())) { const e = new Error("ai_off"); e.off = true; throw e; }
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) throw new Error("no key");
   const failed = [];
   for (const model of models) {
+    if (!(await geminiAllowed(model))) { failed.push(`${model}:budget`); continue; }
     let res;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
