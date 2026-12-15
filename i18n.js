@@ -33,8 +33,8 @@ window.GhafI18n = (function () {
   };
 
   const welcome = {
-    en: { line: "Check early whether Ghaf Bank can open an account for your business", disclosure: "I'm Ghaf Bank's AI assistant. I can make mistakes. You can ask for a person at any time." },
-    ar: { line: "التحقق مبكرًا مما إذا كان بنك غاف يستطيع فتح حساب للشركة", disclosure: "أنا مساعد الذكاء الاصطناعي لبنك غاف. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت." },
+    en: { line: "Check early whether Ghaf Bank can open an account for your business", disclosure: "I'm Dalil, Ghaf Bank's AI assistant. I can make mistakes. You can ask for a person at any time." },
+    ar: { line: "التحقق مبكرًا مما إذا كان بنك غاف يستطيع فتح حساب للشركة", disclosure: "أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت." },
   };
 
   // Text for the role choice, login, ticket form and employee pages.
@@ -64,8 +64,8 @@ window.GhafI18n = (function () {
   const statusAr = { Open: "مفتوح", "In progress": "قيد المعالجة", Resolved: "تم الحل" };
   const outcomeAr = { Passes: "مستوفى", "Needs information": "معلومات ناقصة", "Some rules not met yet": "بعض الشروط غير مستوفاة بعد", "A person decides": "يقرر موظف" };
 
-  // Opening chat message, shown word for word in both languages (CLAUDE.md).
-  const CHAT_OPENING = "I'm Ghaf Bank's AI assistant. I can make mistakes. You can ask for a person at any time. Shall we continue in Arabic or English?\n\nأنا مساعد الذكاء الاصطناعي لبنك غاف. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت. هل نكمل بالعربية أم بالإنجليزية؟";
+  // Opening chat message in both languages: the CLAUDE.md opening with the assistant's name, Dalil (دليل, "guide").
+  const CHAT_OPENING = "I'm Dalil, Ghaf Bank's AI assistant. I can make mistakes. You can ask for a person at any time. Shall we continue in Arabic or English?\n\nأنا دليل، مساعد الذكاء الاصطناعي لبنك غاف. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت. هل نكمل بالعربية أم بالإنجليزية؟";
 
   // Page text for the header, business choice, sign-in, account, pre-check and chat.
   const page = {
@@ -94,7 +94,7 @@ window.GhafI18n = (function () {
       stepNames: ["Country", "Industry", "Account", "Documents"], tracker: "Steps checked",
       stepMark: { ok: "passes", not_met: "not met", ask: "needs information", handover: "a person decides", none: "not checked" },
       outcome: { continue: "Passes", not_met: "Some rules not met yet", ask: "Needs information", handover: "A person decides" },
-      assistant: "Dalil, Ghaf Bank's AI assistant", aiShort: "AI · can make mistakes",
+      assistant: "Dalil", aiShort: "Ghaf Bank's AI · can make mistakes",
       chips: ["We have a supplier in Iran", "Which documents do we need?", "Which account can we hold?"],
       placeholder: "Ask about countries, industries, accounts…", question: "Question", send: "Send", close: "Close",
       noPersonal: "Please don't type personal details.", clear: "Clear chat", openChat: "Hi, I'm Dalil, Ghaf Bank's AI assistant. How can I help you today?",
@@ -125,7 +125,7 @@ window.GhafI18n = (function () {
       stepNames: ["الدولة", "القطاع", "الحساب", "المستندات"], tracker: "الخطوات التي تم فحصها",
       stepMark: { ok: "مستوفى", not_met: "غير مستوفى", ask: "معلومات ناقصة", handover: "يقرر موظف", none: "لم يُفحص" },
       outcome: { continue: "مستوفى", not_met: "بعض الشروط غير مستوفاة بعد", ask: "معلومات ناقصة", handover: "يقرر موظف" },
-      assistant: "دليل، مساعد الذكاء الاصطناعي لبنك غاف", aiShort: "ذكاء اصطناعي · قد يخطئ",
+      assistant: "دليل", aiShort: "ذكاء اصطناعي من بنك غاف · قد يخطئ",
       chips: ["لدينا مورد في إيران", "ما المستندات المطلوبة؟", "أي حساب يمكن فتحه؟"],
       placeholder: "سؤال عن الدول أو القطاعات أو الحسابات…", question: "السؤال", send: "إرسال", close: "إغلاق",
       noPersonal: "يُرجى عدم كتابة بيانات شخصية.", clear: "مسح المحادثة", openChat: "مرحبًا، أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف. كيف يمكنني المساعدة اليوم؟",
@@ -165,8 +165,8 @@ window.GhafI18n = (function () {
 
   // Opening lines, copied exactly from CLAUDE.md (Doc06 A7, A6; Doc08 Q1.4).
   const opening = {
-    en: "I'm Ghaf Bank's AI assistant. I can make mistakes. You can ask for a person at any time. Shall we continue in Arabic or English?",
-    ar: "أنا مساعد الذكاء الاصطناعي لبنك غاف. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت. هل نكمل بالعربية أم بالإنجليزية؟",
+    en: "I'm Dalil, Ghaf Bank's AI assistant. I can make mistakes. You can ask for a person at any time. Shall we continue in Arabic or English?",
+    ar: "أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت. هل نكمل بالعربية أم بالإنجليزية؟",
   };
 
   const accountAr = {

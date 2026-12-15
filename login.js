@@ -1,5 +1,15 @@
-// /login?role=customer|employee (Lovable login.$role.tsx). No demo passwords are shown: this site's accounts are real
-// Supabase users, so their passwords stay with the people who own them.
+// /login?role=customer|employee (Lovable login.$role.tsx).
+// Demo accounts: this is a fictional bank with invented data, so the demo logins are shown on purpose for the class demo.
+// An account appears in the box once its password is filled in below. Click one to fill the form.
+const GHAF_DEMO = {
+  employee: [
+    { email: "staffuser@ghafbank.com", role: "staff", password: "" },
+    { email: "", role: "decision_owner", password: "" },
+  ],
+  customer: [
+    { email: "", role: "customer", password: "" },
+  ],
+};
 (function () {
   const { h, icon, I, DB } = window.Ghaf;
   const G = window.Ghaf;
@@ -14,6 +24,18 @@
   DB.me().then((me) => { if (me.roles.some((r) => wanted.includes(r))) location.replace(target); });
 
   const state = { email: "", pw: "", show: false, err: false, badEmail: false, busy: false };
+  // The demo box: each row fills the form when clicked.
+  function demoBox(a, p) {
+    const list = (GHAF_DEMO[role] || []).filter((d) => d.email && d.password);
+    if (!list.length) return null;
+    return h("div", { class: "demo-box" },
+      h("p", { class: "demo-title" }, a.demo),
+      h("ul", {}, list.map((d) => h("li", {}, h("button", { type: "button", class: "demo-row", "aria-label": `${a.demo}: ${d.email}`,
+        onclick: () => { state.email = d.email; state.pw = d.password; state.err = false; state.badEmail = false; draw(); document.querySelector("form.auth button[type=submit]")?.focus(); } },
+        h("span", { class: "mono", dir: "ltr" }, d.email),
+        h("span", { class: "dim" }, ` · ${p.demoRoles[d.role]} · ${a.password.toLowerCase()}: `),
+        h("span", { class: "mono", dir: "ltr" }, d.password))))));
+  }
   function draw() {
     const a = I.appText[G.lang], p = I.page[G.lang];
     const email = h("input", { id: "em", class: "in", type: "email", dir: "ltr", autocomplete: "username", value: state.email,
@@ -44,6 +66,7 @@
       h("div", { style: "display:grid;gap:.35rem" },
         h("h1", { class: "h1", style: "font-size:1.7rem" }, role === "customer" ? a.loginTitleC : a.loginTitleE),
         h("p", { class: "dim small" }, role === "customer" ? p.loginSubC : p.loginSubE)),
+      demoBox(a, p),
       h("div", { class: "field" }, h("label", { for: "em" }, a.email), email,
         state.badEmail ? h("p", { id: "em-err", class: "err", role: "alert" }, p.badEmail) : null),
       h("div", { class: "field" }, h("label", { for: "pw" }, a.password), h("div", { class: "pw-wrap" }, pw, toggle)),

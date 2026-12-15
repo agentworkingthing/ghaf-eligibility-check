@@ -32,8 +32,8 @@ window.Ghaf = (function () {
     clip: svg('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h6M9 16h4"/>'),
     spark: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17l.7 1.8 1.8.7-1.8.7L19 22l-.7-1.8-1.8-.7 1.8-.7z"/>'),
     arrowEnd: svg('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>'),
-    tree: '<svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M22 20a10 8 0 0 1 20 0z" fill="#5E9B6A"/><path d="M12 27c4-6 10-7 20-7s16 1 20 7z" fill="#EFE6D2"/><rect x="15" y="33" width="34" height="2.6" rx="1.3" fill="#B8893E"/><path d="M32 27v31M32 46l-9 9M32 46l9 9" stroke="#EFE6D2" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>',
-    logo: '<svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path d="M22 20a10 8 0 0 1 20 0z" fill="#5E9B6A"/><path d="M12 27c4-6 10-7 20-7s16 1 20 7z" fill="#EFE6D2"/><rect x="15" y="33" width="34" height="2.6" rx="1.3" fill="#B8893E"/><path d="M32 27v31M32 46l-9 9M32 46l9 9" stroke="#EFE6D2" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>',
+    tree: '<svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M22 20a10 8 0 0 1 20 0z" fill="#5E9B6A"/><path d="M12 27c4-6 10-7 20-7s16 1 20 7z" fill="currentColor"/><rect x="15" y="33" width="34" height="2.6" rx="1.3" fill="#B8893E"/><path d="M32 27v31M32 46l-9 9M32 46l9 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>',
+    logo: '<svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path d="M22 20a10 8 0 0 1 20 0z" fill="#5E9B6A"/><path d="M12 27c4-6 10-7 20-7s16 1 20 7z" fill="currentColor"/><rect x="15" y="33" width="34" height="2.6" rx="1.3" fill="#B8893E"/><path d="M32 27v31M32 46l-9 9M32 46l9 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>',
   };
   const icon = (name) => h("span", { html: ICON[name], style: "display:contents" });
 
@@ -81,7 +81,7 @@ window.Ghaf = (function () {
       host.replaceChildren(h("header", { class: "app-header" },
         h("div", { class: "row" },
           h("a", { class: "brand", href: "./", "aria-label": p.homeLink, dir: "ltr" }, h("span", { html: ICON.logo, style: "display:contents" }), h("span", { class: "brand-word" }, h("b", {}, "ghaf"), " bank")),
-          h("div", { class: "head-end" }, roleTag ? h("span", { class: "role-tag" }, roleTag(lang)) : null, seg, one, actions(lang))),
+          h("div", { class: "head-end" }, roleTag ? h("span", { class: "role-tag" }, roleTag(lang)) : null, window.GhafTheme ? window.GhafTheme.button(lang) : null, seg, one, actions(lang))),
         h("div", { class: "horizon" })));
     }
     draw();

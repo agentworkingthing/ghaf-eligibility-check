@@ -21,11 +21,11 @@
     howH: "كيف يعمل؟", howSub: "ثلاث خطوات من السؤال إلى فتح الحساب.", phoneTitle: "التحقق المبدئي",
     ph0l: "بلد التأسيس", ph0i: "القطاع", ph0iv: "التجارة العامة", ph0a: "الحساب المطلوب", ph0av: "حساب الأعمال",
     ph1l: "المستند المطلوب فحصه", ph1v: "الرخصة التجارية", ph1a: "✓ يبقى 30 يومًا أو أكثر على انتهائها", ph1b: "✓ مقروء · ساري · حديث", ph1c: "… المستند الصحيح: يتحقق منه موظف",
-    ph2l: "من اكتمال الملف إلى فتح الحساب", ph2a: "✓ يبدو مكتملًا",
+    ph2l: "من اكتمال الملف إلى فتح الحساب", ph2a: "✓ مستوفى",
     s1h: "التحقق المبدئي", s1p: "أجب عن بعض الأسئلة. تُظهر جداول القواعد مبكرًا ما إذا كان بنك غاف يستطيع فتح حساب للشركة، ومن يقرر إذا لزم الأمر.",
     s2h: "المستند الصحيح من أول مرة", s2p: "اعرف المستندات المطلوبة والقواعد الأربع لكل منها: مقروء، ساري، حديث، المستند الصحيح.",
     s3h: "فتح الحساب خلال 72 ساعة", s3p: "معيار بنك غاف: فتح الحساب خلال 72 ساعة عمل من اكتمال الملف (Doc07 §4).",
-    card3dH: "كل نتيجة مُتحقق منها ومشروحة", wLeft: "مُتحقق", wRight: "مشروح", rcTag: "نتيجة التحقق المبدئي", rcState: "يبدو مكتملًا",
+    card3dH: "كل نتيجة مُتحقق منها ومشروحة", wLeft: "مُتحقق", wRight: "مشروح", rcTag: "نتيجة التحقق المبدئي", rcState: "مستوفى",
     rcCountry: "الدولة", rcCountryV: "الإمارات العربية المتحدة · المجموعة A", rcInd: "القطاع", rcIndV: "الشروط العادية", rcHand: "الإحالة", rcHandV: "لا يوجد",
     card3dCap: "كل إجابة تذكر الجدول والأعمدة التي جاءت منها.", planetTag: "معيارنا", planetH: "فتح الحساب خلال 72 ساعة", hours: "ساعة",
     planetP: "من اكتمال الملف إلى فتح الحساب، محسوبة في أيام العمل.",
@@ -61,7 +61,10 @@
     btn.lang = lang === "ar" ? "en" : "ar";
     renderClients();
     if (reduce) $$("[data-count]").forEach(setCountFinal);
+    if (window.GhafTheme) window.GhafTheme.relabel(lang);
   }
+  // The light / dark switch sits first in the nav actions.
+  if (window.GhafTheme) $(".nav-actions").prepend(window.GhafTheme.button(lang));
   $("#lang-btn").addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("ghaf-lang", lang); applyLang(); });
   // Keep the arrow span intact: make sure the label text is the first node of each pill.
   $$(".pill .pill-arrow").forEach((a) => { const p = a.parentElement; const t = english.get(p); p.textContent = ""; p.append(document.createTextNode(t.replace("→", "").trim()), a); english.set(p, t.replace("→", "").trim()); });
@@ -159,7 +162,7 @@
       ctx.clearRect(0, 0, w, h);
       for (const p of pts) {
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(190, 240, 205, ${p.a})`; ctx.fill();
+        ctx.fillStyle = document.documentElement.dataset.theme === "light" ? `rgba(35, 112, 74, ${p.a * .55})` : `rgba(190, 240, 205, ${p.a})`; ctx.fill();
         if (!reduce) { p.y -= p.s; if (p.y < -5) { p.y = h + 5; p.x = Math.random() * w; } }
       }
       if (!reduce && heroVisible) requestAnimationFrame(draw);
@@ -167,6 +170,7 @@
     let heroVisible = true;
     new IntersectionObserver(([e]) => { const was = heroVisible; heroVisible = e.isIntersecting; if (heroVisible && !was) requestAnimationFrame(draw); }).observe($(".hero"));
     window.addEventListener("resize", () => { resize(); if (reduce) draw(); });
+    window.addEventListener("ghaf:theme", () => { if (reduce) draw(); });
     resize(); draw();
   })();
 
@@ -191,11 +195,13 @@
       wr.style.transform = `translateX(${Math.abs(spread) * rtl}vw)`;
       wl.style.opacity = String(clamp(1.3 - pc * 1.6));
       wr.style.opacity = String(clamp(pc * 1.6 - .3));
+      card.style.setProperty("--pc", pc.toFixed(3));
       tilt.style.transform = `rotateX(${(pc - .5) * -30 + my * 8}deg) rotateY(${(pc - .5) * 40 * rtl + mx * 10}deg) translateZ(0)`;
     }
     ring.style.setProperty("--p", String(clamp((through(card) - .25) * 2.2)));
     repeat.querySelector(".horizon-line").style.setProperty("--p", reduce ? "1" : String(clamp((through(repeat) - .2) * 2.4)));
     planet.querySelector(".planet-arc").style.setProperty("--p", reduce ? "1" : String(clamp(through(planet) * 2)));
+    if (window.GhafEarth) window.GhafEarth.setRise(clamp(through(planet) * 1.6));
     chart.style.setProperty("--p", reduce ? "1" : String(clamp((through(story) - .15) * 2.2)));
     // Pinned steps: which of the three steps is showing.
     if (getComputedStyle($(".how-sticky")).position === "sticky") {
