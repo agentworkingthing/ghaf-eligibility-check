@@ -3,7 +3,7 @@
 // An account appears in the box once its password is filled in below. Click one to fill the form.
 const GHAF_DEMO = {
   employee: [
-    { email: "staffuser@ghafbank.com", role: "staff", password: "" }, // password to confirm: "staff" was rejected
+    { email: "staffuser@ghafbank.com", role: "staff", password: "staff123" },
     { email: "decision@ghafbank.com", role: "decision_owner", password: "decision_owner" },
   ],
   customer: [
