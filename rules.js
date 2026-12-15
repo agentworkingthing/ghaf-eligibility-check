@@ -3,7 +3,7 @@
 // Port of the Lovable app's src/lib/eligibility.ts (latest). Runs in the browser for the answer and
 // again on the server (the "assistant" Edge Function) before a result is saved, so the browser never picks the outcome.
 (function (root) {
-  const { tr, accountAr, documentAr, industryAr, validConditionAr } = root.GhafI18n;
+  const { tr, accountAr, documentAr, industryAr, validConditionAr, businessTypeAr } = root.GhafI18n;
 
   const SRC = {
     country: "eligibility_countries (country, group, open_account, receive_payments_from, send_payments_to, basis) — Doc07 §2.2, App. A",
@@ -57,10 +57,10 @@
     [/shell compan|no business activity/, "Shell companies with no business activity", "Shell companies with no business activity"],
     [/bearer share/, "Companies with bearer shares", "Companies with bearer shares"],
     [/political part(y|ies)|political campaign|election campaign|حزب/, "Political parties and campaign organizations", "Political parties and campaign organizations"],
-    [/\bgold\b|silver|platinum|precious|diamond|gemstone|ذهب|فضه|الماس/, "Dealers in gold, precious metals and precious stones", "Dealers in gold, precious metals and precious stones"],
+    [/\bgold\b(?!('|’| )?s? ?gyms?\b)|silver|platinum|precious|diamond|gemstone|ذهب|فضه|الماس/, "Dealers in gold, precious metals and precious stones", "Dealers in gold, precious metals and precious stones"],
     [/jewel|watches|watch (dealer|trading|shop|retail|resell)|luxury|rolex|patek|audemars|hublot|cartier|مجوهرات|ساعات/, "Dealers in watches, jewelry and other luxury goods", "Dealers in watches, jewelry and other luxury goods"],
     [/remittance|money exchange|money changer|currency (exchange|changer)|foreign exchange|exchange house|money transfer|hawala|صراف|حواله|تحويل الاموال/, "Money exchange, remittance or payment services without a license", "Licensed money exchange and remittance firms"],
-    [/(?<!(client|receiv\w*|send\w*|mak\w*|tak\w*|accept\w*) )payment(?!s? (from|to)\b)|fintech|e-?wallet|digital wallet|mobile wallet|stored value|payment app|payment processing|payment service|(?<!(استلام|ارسال|تحويل) )مدفوعات(?! العملاء)|محفظه/, "Money exchange, remittance or payment services without a license", "Licensed payment and stored value firms"],
+    [/payments? (providers?|gateways?|apps?|processing|processors?|services?|platforms?|compan(y|ies)|firms?|institutions?|aggregators?|facilitators?|solutions?)\b|\bpsp\b|fintech|e-?wallet|digital wallet|mobile wallet|stored value|(مزود|مزودي|بوابه|بوابات|خدمات|شركه|شركات|تطبيق|منصه) (ال)?(مدفوعات|دفع)|محفظه/, "Money exchange, remittance or payment services without a license", "Licensed payment and stored value firms"],
     [/crowdfund|lending platform|money lend(ing|ers?)|payday (loans?|lend(ing|ers?))|loan shark|microloan|loan compan(y|ies)|p2p lending|peer-?to-?peer lending|تمويل جماعي|اقراض/, "Crowdfunding or lending platforms without a license", "Licensed crowdfunding and lending platforms"],
     [/investment fund|hedge fund|صندوق استثمار/, "Investment funds", "Investment funds"],
     [/brokerage(?! of propert)|asset manag|fund manag|investment firm|wealth manag|\bforex\b|\bfx trading\b|وساطه ماليه|شركه استثمار/, "Investment or brokerage services without a license", "Licensed investment firms, brokers and asset managers"],
@@ -68,9 +68,9 @@
     [/medicine|pharma|drug|دواء|ادويه|صيدل/, "Sale of medicines without a license", "Wholesale of medicines"],
     [/tobacco|vape|vaping|cigar|shisha|e-?cig|تبغ|دخان|شيشه/, "Tobacco and vaping products", "Tobacco and vaping products"],
     [/real estate|propert(y|ies) (developer|development|broker|agency|agent|management)|brokerage of propert|عقار/, "Real estate brokers and developers", "Real estate brokers and developers"],
-    [/used (car|vehicle)|second-?hand (car|vehicle)|car (dealer|dealership|showroom)|vehicle dealer|\bsell(s|ing)? (used )?cars\b|سيارات مستعمله|معرض سيارات/, "Used vehicle dealers", "Used vehicle dealers"],
+    [/used (cars?|vehicles?)|second[- ]?hand (cars?|vehicles?)|pre[- ]?owned (cars?|vehicles?)|سيارات مستعمله|السيارات المستعمله/, "Used vehicle dealers", "Used vehicle dealers"],
     [/shipping compan(y|ies)|ship ?own|vessel|freight shipping|maritime|شحن بحري|سفن/, "Shipping companies and ship owners", "Shipping companies and ship owners"],
-    [/(?<!(olive|palm|essential|cooking|vegetable|coconut|sunflower|edible|motor|engine) )\boil (and gas )?trad|crude|petroleum|\bgrain|commodit|metals? trad|نفط|حبوب|سلع/, "Commodity traders, such as oil, metals and grain", "Commodity traders, such as oil, metals and grain"],
+    [/(?<!(olive|palm|essential|cooking|vegetable|coconut|sunflower|edible|motor|engine) )\boil (and gas )?trad|crude|petroleum|\bgrain|commodit|metals? trad|\b(trad\w*|import\w*|export\w*|suppl\w*|deal\w*)( in| of)? (oil|fuel|diesel|gas|lng|lpg|steel|copper|alumin\w*|metals?|iron ore|wheat|rice|grains?|sugar)\b|(?<!(olive|palm|essential|cooking|vegetable|coconut|sunflower|edible|motor|engine) )\b(oil|fuel|diesel|lng|lpg|steel|copper|alumin\w*|metals?|iron ore|wheat|rice|sugar) (trad\w*|import\w*|export\w*|suppl\w*|deal\w*)|نفط|حبوب|سلع/, "Commodity traders, such as oil, metals and grain", "Commodity traders, such as oil, metals and grain"],
     [/art galler(y|ies)|art dealers?|antique|auction|تحف|مزاد/, "Art, antiques and auction houses", "Art, antiques and auction houses"],
     [/law firm|lawyer|legal (services|consult|firm|practice)|^legal$|accounting|accountan|\baudit(ing|ors?)?\b|company formation|corporate services|محاماه|محاسب/, "Legal, accounting and company formation services", "Legal, accounting and company formation services"],
     [/cash business|cash-?based|mostly cash|\bpawn/, "Businesses that receive most of their income in cash", "Businesses that receive most of their income in cash"],
@@ -89,9 +89,10 @@
       }
     if (best) return { row: best };
     const typed = normText(text).trim();
-    const lic = /licen[cs]ed|مرخص/.test(typed) && !/without (a )?licen|unlicen|no licen|غير مرخص|بدون ترخيص/.test(typed);
+    const spaced = flat(text).trim(); // hyphens and other marks as spaces: "real-estate" reads as "real estate"
+    const lic = /licen[cs]ed|مرخص/.test(typed) && !/without (a )?licen|unlicen|\bno licen|\bnot (yet )?licen[cs]ed|غير مرخص|بدون ترخيص/.test(spaced);
     for (const [re, plainRow, licRow] of HINTS) {
-      if (!re.test(typed)) continue;
+      if (!re.test(typed) && !re.test(spaced)) continue;
       const row = data.industries.find((i) => i.industry === (lic ? licRow : plainRow));
       if (row) return { row };
     }
@@ -164,9 +165,9 @@
     };
     const docCase = (row) => ({ holdsBank: form.holdsBank === "yes", outsideUAE: form.incorporation !== "AE", ...industryCase(row) });
     // A higher-risk industry still stops for a person, but the applicant sees which documents to send.
-    const stopWithDocs = (step, who, why, row) => {
+    const stopWithDocs = (step, who, why, row, extra = {}) => {
       const r = stop(step, who, why);
-      const docs = documentsFor(data, docCase(row), lang);
+      const docs = documentsFor(data, { ...docCase(row), ...extra }, lang);
       steps.push({ title: L(lang, "Documents to send", "المستندات المطلوبة"), status: "person", lines: docs, source: SRC.document });
       return { ...r, nextStep: `${r.nextStep} ${L(lang, `Documents to send: ${docs.join("; ")}.`, `المستندات المطلوبة: ${docs.join("؛ ")}.`)}` };
     };
@@ -224,6 +225,15 @@
     if (ind && ind.status === "Refused")
       return stop({ title: t.industry, status: "handover", lines: [L(lang, `${indName}: Refused.`, `${indName}: مرفوض في الجدول.`)], source: SRC.industry },
         CO, L(lang, `the table lists ${indName} as an industry Ghaf does not accept.`, `يدرج الجدول «${indName}» ضمن القطاعات التي لا يقبلها بنك غاف.`));
+    // The business type says licensed financial firm or fund: the table lists those as higher risk (Doc07 §2.3).
+    const typeFin = form.businessType === "Licensed payment or financial firm", typeFund = form.businessType === "Investment fund or asset manager";
+    if ((typeFin || typeFund) && !(ind && ind.status === "Higher risk")) {
+      const bt = tr(businessTypeAr, form.businessType, lang);
+      return stopWithDocs({ title: t.industry, status: "handover", lines: [L(lang, `Business type: ${form.businessType}. Licensed financial firms and investment funds are higher risk in the table.`,
+        `نوع الشركة: ${bt}. الشركات المالية المرخّصة وصناديق الاستثمار عالية المخاطر في الجدول.`)], source: SRC.industry },
+        SCO, L(lang, `the business type given, "${form.businessType}", is a higher-risk industry in the table.`, `نوع الشركة المذكور «${bt}» من القطاعات عالية المخاطر في الجدول.`),
+        ind, { higherRisk: true, financial: typeFin, fund: typeFund });
+    }
     if (ind && ind.status === "Higher risk")
       return stopWithDocs({ title: t.industry, status: "handover", lines: [L(lang, `${indName}: Higher risk.`, `${indName}: عالي المخاطر.`)], source: SRC.industry },
         SCO, L(lang, `the table lists ${indName} as a higher-risk industry.`, `يدرج الجدول «${indName}» ضمن القطاعات عالية المخاطر.`), ind);

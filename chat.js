@@ -113,13 +113,16 @@ window.GhafChat = (function () {
   const exactIn = (q, items) => exactMasked(q, items).found;
 
   // Where a country sits in the question: incorporation words or link words (office, owner, customer, supplier, payments).
-  const INC_RE = /\b(incorporated|incorporation|registered|based|headquartered|(company|business|firm|companies|businesses) (from|in))\b|مسجله|مسجلين|مسجلون|مؤسسه|تاسست|مقرها|مقرنا|مقره/g;
+  const INC_RE = /\b(incorporated|incorporation|registered|based|headquartered|(company|business|firm|companies|businesses)( is| are)? (from|in))\b|مسجله|مسجلين|مسجلون|مؤسسه|تاسست|مقرها|مقرنا|مقره/g;
   const LINK_RE = /\b(suppliers?|customers?|clients?|owners?|shareholders?|offices?|branch(es)?|partners?|subsidiar(y|ies)|employees?|staff|receiv\w*|send\w*|sent|pay|pays|paying|paid|money (from|to)|transfers?)\b|موردين|مورد|عملاء|عميل|ملاك|مالك|مكتب|فرع|موظف|تحويل|حواله/g;
   // "Our supplier is based in X", "our parent company is in X": a link, not where the applicant is incorporated.
   const LINK_BEFORE_INC = /\b(suppliers?|customers?|clients?|owners?|shareholders?|offices?|branch(es)?|partners?|subsidiar(y|ies)|employees?)( (is|are|was|were))?( (also|mainly|all))? (based|located|registered|incorporated|headquartered)( in| at)? $|\b(our|the|my|its|their) (parent|holding) (company|companies|firm|group)( (is|are))?( (based|located|registered|incorporated|headquartered))?( in| at)? $|\b(parent|holding) (company|firm|group) (is|are)( (based|located|registered|incorporated|headquartered))?( in| at)? $|(مورد|موردين|عميل|عملاء|مالك|ملاك|مكتب|فرع|شريك|الشركه الام)\S*( \S+)? (مقره|مقرها|مقرهم|مسجل\S*|يقع|تقع)( في)? $/;
   const AFTER_INC = /^(company|companies|business|businesses|firm|llc|ltd|شركه)\b/;
   const AFTER_LINK = /^(suppliers?|customers?|clients?|owners?|offices?|branch(es)?|partners?|subsidiar(y|ies))\b/;
+  const PAY_ANY_RE = /\b(send\w*|sent|pay|pays|paying|paid|payments?|receiv\w*|transfer\w*|remit\w*|wire)\b|تحويل|حواله|ارسال|استلام|دفع|مدفوعات/;
   function roleAt(q, pos, len) {
+    // "Is Russia fine to send money to?": payments, wherever the word sits, unless the question says where the business is incorporated.
+    if (PAY_ANY_RE.test(q) && !q.match(INC_RE)) return "link";
     const after = q.slice(pos + len).trim();
     if (AFTER_INC.test(after)) return "inc";
     if (AFTER_LINK.test(after)) return "link";
