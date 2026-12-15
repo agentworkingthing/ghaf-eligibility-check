@@ -83,7 +83,8 @@ body.app > main, body.app > footer { position: relative; z-index: 1; }
 .horizon { height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: .8; }
 
 /* ---------- Layout ---------- */
-.page { max-width: 72rem; margin: 0 auto; padding: 2rem 1rem 6rem; display: grid; gap: 1.5rem; }
+.page { max-width: 72rem; margin: 0 auto; padding: 2rem 1rem 6rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.page > * { min-width: 0; } /* wide tables scroll inside their card instead of widening the page */
 .page.narrow { max-width: 56rem; }
 .center-page { min-height: calc(100vh - 65px); display: grid; place-items: center; padding: 2.5rem 1rem; }
 .eyebrow { font-size: .74rem; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-2); }
