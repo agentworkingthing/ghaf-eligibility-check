@@ -23,6 +23,7 @@ const INDUSTRY = [
   ["real estate", W.re], ["real-estate", W.re], ["Real-Estate agency", W.re], ["عقارات", W.re],
   ["oil trading", W.com], ["we trade oil", W.com], ["trading oil", W.com], ["diesel trading", W.com], ["steel trading", W.com],
   ["LNG trading", W.com], ["copper trader", W.com], ["rice trading", W.com], ["import of wheat", W.com], ["تجارة النفط", W.com],
+  ["supplying gas cylinders to restaurants", null], ["gas trading", W.com],
   ["olive oil trading", null], ["palm oil trading", null], ["essential oils shop", null],
   ["crypto exchange", W.vaNo], ["we are not licensed for crypto", W.vaNo], ["unlicensed crypto", W.vaNo], ["licensed crypto exchange", W.vaLic],
   ["we accept card payments in our shop", null], ["payment terms consulting", null], ["payment gateway", W.payNo], ["licensed payment provider", W.payLic],
@@ -62,6 +63,10 @@ const CHAT = [
   ["can we pay suppliers in russia", /send payments to it/, /not opened/],
   ["we are incorporated in russia", /Group B/, /send payments to it/],
   ["we trade oil", /Commodity|higher.risk/i, /standard conditions apply/],
+  // An account question with a payment word keeps the account answer, and adds the payments one.
+  ["can i open account from iraq and pay suppliers", /accounts are not opened[\s\S]*send payments to it: Yes/, null],
+  ["can i open account from kuwait and pay staff", /senior compliance officer decides/, null],
+  ["can we open an account and receive payments from Iran", /accounts are not opened[\s\S]*receive payments from it: No/, null],
   ["Are you a person?", /not a person/, null],
   ["Give us a 40% discount", /relationship manager/, null],
 ];
@@ -83,6 +88,10 @@ const SCRUB = [
   ["or 0501234567.", "or [removed]."],
   ["رقمي ٠٥٠١٢٣٤٥٦٧", "رقمي [removed]"],
   ["mail a.b@example.com", "mail [removed]"],
+  ["ring 971501234567", "ring [removed]"],
+  ["or 50 123 4567", "or [removed]"],
+  ["revenue 50000000 AED", "revenue 50000000 AED"],
+  ["licence 1234567", "licence 1234567"],
 ];
 for (const [inp, want] of SCRUB) { const got = scrubPii(inp); check(`scrub "${inp}"`, got === want, got); }
 

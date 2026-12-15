@@ -197,10 +197,11 @@ const DRAFT_FALLBACK = {
   en: "The tables don't cover this. Please check with compliance.",
   ar: "لا تغطي الجداول هذا الطلب. يُرجى المراجعة مع فريق الامتثال.",
 };
-// Same as public.scrub_pii (migration_7.sql): emails, and phone numbers that start with + or 0. Dates, amounts and licence numbers stay.
+// Same as public.scrub_pii (migration_8.sql): emails, phone numbers that start with + or 0, and UAE numbers written as 971 5x… or 5x xxx xxxx.
+// Dates, amounts and licence numbers stay.
 const toWestern = (t) => t.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
 const scrubPii = (t) => toWestern(t).replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[removed]")
-  .replace(/(^|[^0-9A-Za-z+])(?![0-9]{2}[-/.][0-9]{2}[-/.][0-9]{4})(\+|0)[0-9][0-9 ()-]{6,}[0-9]/g, "$1[removed]");
+  .replace(/(^|[^0-9A-Za-z+])(?![0-9]{2}[-/.][0-9]{2}[-/.][0-9]{4})((\+|0)[0-9][0-9 ()-]{6,}[0-9]|(971[ -]?)?5[0-9][ -]?[0-9]{3}[ -]?[0-9]{4}(?![0-9]))/g, "$1[removed]");
 const norm = (t) => t.toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[-_]/g, " ").replace(/\s+/g, " ");
 const DOC_KEYWORDS = [
   [/trade licen[cs]e|certificate of incorporation|incorporation certificate|رخص(ه|ت\S{0,2}) (ال)?تجاريه|شهاد(ه|ت\S{0,2}) (ال)?تاسيس/, ["TL"]],

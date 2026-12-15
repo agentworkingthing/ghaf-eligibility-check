@@ -119,10 +119,12 @@ window.GhafChat = (function () {
   const LINK_BEFORE_INC = /\b(suppliers?|customers?|clients?|owners?|shareholders?|offices?|branch(es)?|partners?|subsidiar(y|ies)|employees?)( (is|are|was|were))?( (also|mainly|all))? (based|located|registered|incorporated|headquartered)( in| at)? $|\b(our|the|my|its|their) (parent|holding) (company|companies|firm|group)( (is|are))?( (based|located|registered|incorporated|headquartered))?( in| at)? $|\b(parent|holding) (company|firm|group) (is|are)( (based|located|registered|incorporated|headquartered))?( in| at)? $|(مورد|موردين|عميل|عملاء|مالك|ملاك|مكتب|فرع|شريك|الشركه الام)\S*( \S+)? (مقره|مقرها|مقرهم|مسجل\S*|يقع|تقع)( في)? $/;
   const AFTER_INC = /^(company|companies|business|businesses|firm|llc|ltd|شركه)\b/;
   const AFTER_LINK = /^(suppliers?|customers?|clients?|owners?|offices?|branch(es)?|partners?|subsidiar(y|ies))\b/;
+  const OPEN_ACCOUNT_RE = /\bopen\w*\b.*\baccounts?\b|\baccounts? (for|from)\b|فتح (ال)?حساب/;
   const PAY_ANY_RE = /\b(send\w*|sent|pay|pays|paying|paid|payments?|receiv\w*|transfer\w*|remit\w*|wire)\b|تحويل|حواله|ارسال|استلام|دفع|مدفوعات/;
   function roleAt(q, pos, len) {
     // "Is Russia fine to send money to?": payments, wherever the word sits, unless the question says where the business is incorporated.
-    if (PAY_ANY_RE.test(q) && !q.match(INC_RE)) return "link";
+    // "Can I open an account from Iraq and pay suppliers?": both answers, so the account answer is never lost.
+    if (PAY_ANY_RE.test(q) && !q.match(INC_RE)) return OPEN_ACCOUNT_RE.test(q) ? "both" : "link";
     const after = q.slice(pos + len).trim();
     if (AFTER_INC.test(after)) return "inc";
     if (AFTER_LINK.test(after)) return "link";
@@ -272,6 +274,11 @@ window.GhafChat = (function () {
   const NATIONALITY_RE = new RegExp(`\\b(${DEMONYMS})s?\\b|\\bnationalit\\w*|\\bcitizen(s|ship)?\\b|passport holders?|\\bowners? (is|are) from\\b|\\bowners? (live|lives|living|reside\\w*|(is|are) (not |living |based |located |resident )?(in|outside|abroad|overseas)|(do|does) not live|don ?t live|doesn ?t live)\\b|\\b(live|living|reside\\w*|based|resident) (abroad|overseas|outside)\\b|\\bnon ?residents?\\b|(ملاك|مالك|المالك|الملاك|المالكون|المالكين|مالكو|مالكي)\\S*(\\s\\S+){0,3}\\s(خارج|بالخارج|يقيم|يعيش|مقيم|ليسوا|ليس)|(يقيم|يعيش)\\S*\\s(الملاك|المالكون|المالك|المالكين)|جنسي|مواطن|(^|\\s)(ملاك|مالك|المالك|الملاك|مالكو|مالكي)(\\s\\S+){0,2}\\sمن\\s|(^|\\s)(باكستان|هند|ايران|روس|سور|لبنان|امارات|سعود|مصر|اردن|كويت|بريطان|امريك|صين|عراق|يمن|قطر|بحرين|عمان|افغان)ي(ه|ون|ين)?(\\s|$)`);
 
   function answerItem(item, lang, role = "inc") {
+    if (role === "both") {
+      // Account answer first (it carries any hand-over), then the payments answer.
+      const inc = answerItem(item, lang, "inc"), link = answerItem(item, lang, "link");
+      return { match: inc.match, text: `${inc.text} ${link.text}`, handover: inc.handover || link.handover };
+    }
     const name = item.label[lang];
     const SCO = L(lang, "Senior compliance officer", "كبير مسؤولي الامتثال");
     const CO = L(lang, "Compliance officer", "مسؤول الامتثال");

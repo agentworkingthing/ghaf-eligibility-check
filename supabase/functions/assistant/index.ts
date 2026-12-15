@@ -2507,7 +2507,7 @@ window.GHAF_DATA = {
     [/real estate|propert(y|ies) (developer|development|broker|agency|agent|management)|brokerage of propert|عقار/, "Real estate brokers and developers", "Real estate brokers and developers"],
     [/used (cars?|vehicles?)|second[- ]?hand (cars?|vehicles?)|pre[- ]?owned (cars?|vehicles?)|سيارات مستعمله|السيارات المستعمله/, "Used vehicle dealers", "Used vehicle dealers"],
     [/shipping compan(y|ies)|ship ?own|vessel|freight shipping|maritime|شحن بحري|سفن/, "Shipping companies and ship owners", "Shipping companies and ship owners"],
-    [/(?<!(olive|palm|essential|cooking|vegetable|coconut|sunflower|edible|motor|engine) )\boil (and gas )?trad|crude|petroleum|\bgrain|commodit|metals? trad|\b(trad\w*|import\w*|export\w*|suppl\w*|deal\w*)( in| of)? (oil|fuel|diesel|gas|lng|lpg|steel|copper|alumin\w*|metals?|iron ore|wheat|rice|grains?|sugar)\b|(?<!(olive|palm|essential|cooking|vegetable|coconut|sunflower|edible|motor|engine) )\b(oil|fuel|diesel|lng|lpg|steel|copper|alumin\w*|metals?|iron ore|wheat|rice|sugar) (trad\w*|import\w*|export\w*|suppl\w*|deal\w*)|نفط|حبوب|سلع/, "Commodity traders, such as oil, metals and grain", "Commodity traders, such as oil, metals and grain"],
+    [/(?<!(olive|palm|essential|cooking|vegetable|coconut|sunflower|edible|motor|engine) )\boil (and gas )?trad|crude|petroleum|\bgrain|commodit|metals? trad|\b(trad\w*|import\w*|export\w*|suppl\w*|deal\w*)( in| of)? (oil|fuel|diesel|gas|lng|lpg|steel|copper|alumin\w*|metals?|iron ore|wheat|rice|grains?|sugar)\b(?! (cylinders?|bottles?|canisters?|stoves?|cookers?|heaters?|appliances?|stations?))|(?<!(olive|palm|essential|cooking|vegetable|coconut|sunflower|edible|motor|engine) )\b(oil|fuel|diesel|gas|lng|lpg|steel|copper|alumin\w*|metals?|iron ore|wheat|rice|sugar) (trad\w*|import\w*|export\w*|suppl\w*|deal\w*)|نفط|حبوب|سلع/, "Commodity traders, such as oil, metals and grain", "Commodity traders, such as oil, metals and grain"],
     [/art galler(y|ies)|art dealers?|antique|auction|تحف|مزاد/, "Art, antiques and auction houses", "Art, antiques and auction houses"],
     [/law firm|lawyer|legal (services|consult|firm|practice)|^legal$|accounting|accountan|\baudit(ing|ors?)?\b|company formation|corporate services|محاماه|محاسب/, "Legal, accounting and company formation services", "Legal, accounting and company formation services"],
     [/cash business|cash-?based|mostly cash|\bpawn/, "Businesses that receive most of their income in cash", "Businesses that receive most of their income in cash"],
@@ -3022,10 +3022,12 @@ window.GhafChat = (function () {
   const LINK_BEFORE_INC = /\b(suppliers?|customers?|clients?|owners?|shareholders?|offices?|branch(es)?|partners?|subsidiar(y|ies)|employees?)( (is|are|was|were))?( (also|mainly|all))? (based|located|registered|incorporated|headquartered)( in| at)? $|\b(our|the|my|its|their) (parent|holding) (company|companies|firm|group)( (is|are))?( (based|located|registered|incorporated|headquartered))?( in| at)? $|\b(parent|holding) (company|firm|group) (is|are)( (based|located|registered|incorporated|headquartered))?( in| at)? $|(مورد|موردين|عميل|عملاء|مالك|ملاك|مكتب|فرع|شريك|الشركه الام)\S*( \S+)? (مقره|مقرها|مقرهم|مسجل\S*|يقع|تقع)( في)? $/;
   const AFTER_INC = /^(company|companies|business|businesses|firm|llc|ltd|شركه)\b/;
   const AFTER_LINK = /^(suppliers?|customers?|clients?|owners?|offices?|branch(es)?|partners?|subsidiar(y|ies))\b/;
+  const OPEN_ACCOUNT_RE = /\bopen\w*\b.*\baccounts?\b|\baccounts? (for|from)\b|فتح (ال)?حساب/;
   const PAY_ANY_RE = /\b(send\w*|sent|pay|pays|paying|paid|payments?|receiv\w*|transfer\w*|remit\w*|wire)\b|تحويل|حواله|ارسال|استلام|دفع|مدفوعات/;
   function roleAt(q, pos, len) {
     // "Is Russia fine to send money to?": payments, wherever the word sits, unless the question says where the business is incorporated.
-    if (PAY_ANY_RE.test(q) && !q.match(INC_RE)) return "link";
+    // "Can I open an account from Iraq and pay suppliers?": both answers, so the account answer is never lost.
+    if (PAY_ANY_RE.test(q) && !q.match(INC_RE)) return OPEN_ACCOUNT_RE.test(q) ? "both" : "link";
     const after = q.slice(pos + len).trim();
     if (AFTER_INC.test(after)) return "inc";
     if (AFTER_LINK.test(after)) return "link";
@@ -3175,6 +3177,11 @@ window.GhafChat = (function () {
   const NATIONALITY_RE = new RegExp(`\\b(${DEMONYMS})s?\\b|\\bnationalit\\w*|\\bcitizen(s|ship)?\\b|passport holders?|\\bowners? (is|are) from\\b|\\bowners? (live|lives|living|reside\\w*|(is|are) (not |living |based |located |resident )?(in|outside|abroad|overseas)|(do|does) not live|don ?t live|doesn ?t live)\\b|\\b(live|living|reside\\w*|based|resident) (abroad|overseas|outside)\\b|\\bnon ?residents?\\b|(ملاك|مالك|المالك|الملاك|المالكون|المالكين|مالكو|مالكي)\\S*(\\s\\S+){0,3}\\s(خارج|بالخارج|يقيم|يعيش|مقيم|ليسوا|ليس)|(يقيم|يعيش)\\S*\\s(الملاك|المالكون|المالك|المالكين)|جنسي|مواطن|(^|\\s)(ملاك|مالك|المالك|الملاك|مالكو|مالكي)(\\s\\S+){0,2}\\sمن\\s|(^|\\s)(باكستان|هند|ايران|روس|سور|لبنان|امارات|سعود|مصر|اردن|كويت|بريطان|امريك|صين|عراق|يمن|قطر|بحرين|عمان|افغان)ي(ه|ون|ين)?(\\s|$)`);
 
   function answerItem(item, lang, role = "inc") {
+    if (role === "both") {
+      // Account answer first (it carries any hand-over), then the payments answer.
+      const inc = answerItem(item, lang, "inc"), link = answerItem(item, lang, "link");
+      return { match: inc.match, text: `${inc.text} ${link.text}`, handover: inc.handover || link.handover };
+    }
     const name = item.label[lang];
     const SCO = L(lang, "Senior compliance officer", "كبير مسؤولي الامتثال");
     const CO = L(lang, "Compliance officer", "مسؤول الامتثال");
@@ -3601,10 +3608,11 @@ const DRAFT_FALLBACK = {
   en: "The tables don't cover this. Please check with compliance.",
   ar: "لا تغطي الجداول هذا الطلب. يُرجى المراجعة مع فريق الامتثال.",
 };
-// Same as public.scrub_pii (migration_7.sql): emails, and phone numbers that start with + or 0. Dates, amounts and licence numbers stay.
+// Same as public.scrub_pii (migration_8.sql): emails, phone numbers that start with + or 0, and UAE numbers written as 971 5x… or 5x xxx xxxx.
+// Dates, amounts and licence numbers stay.
 const toWestern = (t) => t.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
 const scrubPii = (t) => toWestern(t).replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[removed]")
-  .replace(/(^|[^0-9A-Za-z+])(?![0-9]{2}[-/.][0-9]{2}[-/.][0-9]{4})(\+|0)[0-9][0-9 ()-]{6,}[0-9]/g, "$1[removed]");
+  .replace(/(^|[^0-9A-Za-z+])(?![0-9]{2}[-/.][0-9]{2}[-/.][0-9]{4})((\+|0)[0-9][0-9 ()-]{6,}[0-9]|(971[ -]?)?5[0-9][ -]?[0-9]{3}[ -]?[0-9]{4}(?![0-9]))/g, "$1[removed]");
 const norm = (t) => t.toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[-_]/g, " ").replace(/\s+/g, " ");
 const DOC_KEYWORDS = [
   [/trade licen[cs]e|certificate of incorporation|incorporation certificate|رخص(ه|ت\S{0,2}) (ال)?تجاريه|شهاد(ه|ت\S{0,2}) (ال)?تاسيس/, ["TL"]],
