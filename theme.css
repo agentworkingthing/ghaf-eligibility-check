@@ -45,3 +45,40 @@
   .tt-knob, .tt-icon { transition: none; }
   .theme-toggle:hover .tt-glass::before { transition: none; }
 }
+
+/* ---------- Reduce motion: a round liquid-glass switch. Wave = motion on; a still line = motion reduced. ---------- */
+.motion-toggle {
+  position: relative; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #cfe9d6;
+  display: inline-grid; place-items: center;
+  background: linear-gradient(135deg, rgb(255 255 255 / .16), rgb(255 255 255 / .04));
+  backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), inset 0 -1px 1px rgb(0 0 0 / .18), 0 0 0 1px rgb(255 255 255 / .14), 0 6px 20px rgb(0 0 0 / .22);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms ease, color 200ms ease;
+}
+.motion-toggle:active { transform: scale(0.94); }
+.motion-toggle:focus-visible { outline: 3px solid #b8893e; outline-offset: 3px; }
+.mt-icon { position: relative; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.mt-wave, .mt-line { transition: opacity 250ms ease, transform 350ms cubic-bezier(0.23, 1, 0.32, 1); transform-origin: center; }
+.mt-line { opacity: 0; transform: scaleX(.4); }
+.motion-toggle[aria-checked="true"] { color: #b8893e; box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), inset 0 -1px 1px rgb(0 0 0 / .18), 0 0 0 1px rgb(184 137 62 / .55), 0 6px 20px rgb(0 0 0 / .22); }
+.motion-toggle[aria-checked="true"] .mt-wave { opacity: 0; transform: scaleY(.2); }
+.motion-toggle[aria-checked="true"] .mt-line { opacity: 1; transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .motion-toggle:hover .tt-glass::before { transform: rotate(18deg) translateX(330%); transition: transform 700ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .motion-toggle:hover { box-shadow: inset 0 1px 1px rgb(255 255 255 / .45), inset 0 -1px 1px rgb(0 0 0 / .18), 0 0 0 1px rgb(255 255 255 / .2), 0 8px 26px rgb(0 0 0 / .26), 0 0 0 5px rgb(94 155 106 / .14); }
+}
+[data-theme="light"] .motion-toggle {
+  color: #1e4d3b;
+  background: linear-gradient(135deg, rgb(255 255 255 / .75), rgb(255 255 255 / .35));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .9), inset 0 -1px 1px rgb(16 32 26 / .08), 0 0 0 1px rgb(16 32 26 / .12), 0 6px 18px rgb(16 32 26 / .12);
+}
+[data-theme="light"] .motion-toggle[aria-checked="true"] { color: #8a6420; box-shadow: inset 0 1px 1px rgb(255 255 255 / .9), 0 0 0 1px rgb(168 122 47 / .6), 0 6px 18px rgb(16 32 26 / .12); }
+.toggles { display: inline-flex; align-items: center; gap: .45rem; flex: none; }
+
+/* When motion is reduced (by this switch or the system setting the page scripts also read), nothing moves:
+   animations and transitions finish at once, smooth scrolling is off, and looping effects hold still. */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
+}
+:root[data-motion="reduce"] .reveal, :root[data-motion="reduce"] .hero-title .word { opacity: 1 !important; transform: none !important; }

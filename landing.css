@@ -90,7 +90,7 @@ section { position: relative; }
 .nav { position: fixed; inset: 0 0 auto; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; padding: .8rem clamp(1rem, 3vw, 2rem);
   transition: background-color 250ms ease, backdrop-filter 250ms ease, border-color 250ms ease; border-bottom: 1px solid transparent; }
 .nav.scrolled { background: rgb(var(--night-rgb) / .72); backdrop-filter: blur(14px); border-bottom-color: var(--line); }
-.nav .brand { justify-self: start; }
+.nav .nav-start { justify-self: start; display: flex; align-items: center; gap: .9rem; min-width: 0; }
 .brand { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; }
 .brand-word { font-size: 1.25rem; letter-spacing: -.01em; white-space: nowrap; }
 .brand-word b { font-weight: 750; }
@@ -103,7 +103,7 @@ section { position: relative; }
 .lang-btn:hover, .nav-staff:hover { color: var(--sand); }
 /* The centred links need both side columns as wide as the actions; below that width they hide instead of overlapping. */
 @media (max-width: 80rem) { .nav-links { display: none; } }
-@media (max-width: 30rem) { .nav .pill { display: none; } }
+@media (max-width: 30rem) { .nav .pill { display: none; } .nav .brand-word { display: none; } .nav .nav-start { gap: .6rem; } }
 
 /* ---------- Hero ---------- */
 .hero { min-height: 100svh; display: grid; place-items: center; text-align: center; padding: 7rem 1rem 5rem; overflow: hidden; isolation: isolate; }

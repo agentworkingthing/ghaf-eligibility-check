@@ -66,7 +66,7 @@ window.Ghaf = (function () {
     return (data.countries.find((c) => c.code === code) || {}).country || code;
   }
   const fmtDate = (d, l = lang, time = "short") => new Date(d).toLocaleString(l === "ar" ? "ar-AE-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: time });
-  const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = () => (window.GhafTheme ? window.GhafTheme.reduced() : window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   // ---------- Header ----------
   // actions(l) returns the page-specific buttons; it is called again when the language changes.
@@ -81,7 +81,7 @@ window.Ghaf = (function () {
       host.replaceChildren(h("header", { class: "app-header" },
         h("div", { class: "row" },
           h("a", { class: "brand", href: "./", "aria-label": p.homeLink, dir: "ltr" }, h("span", { html: ICON.logo, style: "display:contents" }), h("span", { class: "brand-word" }, h("b", {}, "ghaf"), " bank")),
-          h("div", { class: "head-end" }, roleTag ? h("span", { class: "role-tag" }, roleTag(lang)) : null, window.GhafTheme ? window.GhafTheme.button(lang) : null, seg, one, actions(lang))),
+          h("div", { class: "head-end" }, roleTag ? h("span", { class: "role-tag" }, roleTag(lang)) : null, window.GhafTheme ? h("span", { class: "toggles" }, window.GhafTheme.button(lang), window.GhafTheme.motionButton(lang)) : null, seg, one, actions(lang))),
         h("div", { class: "horizon" })));
     }
     draw();

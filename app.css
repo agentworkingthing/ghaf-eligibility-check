@@ -440,3 +440,11 @@ dialog.dlg[open]::backdrop { animation: fade 220ms ease; }
   body.filling .chat-dock { opacity: 0; transform: translateY(16px); pointer-events: none; }
   .page { padding-bottom: 7rem; }
 }
+
+/* Phones: the header keeps the logo mark and drops the words, so the two switches and the buttons fit. */
+@media (max-width: 40rem) {
+  .app-header .brand-word { display: none; }
+  .app-header .row { gap: .4rem; padding: 0 .75rem; }
+  .head-end { gap: .4rem; }
+  .toggles { gap: .35rem; }
+}

@@ -1,7 +1,8 @@
 // Ghaf Bank landing page: language switch, invented clients, scroll-linked motion, smooth wheel scrolling.
 // No libraries, no AI. Every moving effect is skipped when the visitor asks for reduced motion.
 (function () {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Reduced motion: the site's own switch (theme.js) or the system setting. It can change while the page is open.
+  let reduce = window.GhafTheme ? window.GhafTheme.reduced() : window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -63,8 +64,13 @@
     if (reduce) $$("[data-count]").forEach(setCountFinal);
     if (window.GhafTheme) window.GhafTheme.relabel(lang);
   }
-  // The light / dark switch sits first in the nav actions.
-  if (window.GhafTheme) $(".nav-actions").prepend(window.GhafTheme.button(lang));
+  // The light / dark and reduce-motion switches sit beside the logo (keeps the right side narrow, so the links stay centred).
+  if (window.GhafTheme) {
+    const box = document.createElement("span");
+    box.className = "toggles";
+    box.append(window.GhafTheme.button(lang), window.GhafTheme.motionButton(lang));
+    $(".nav-start").append(box);
+  }
   $("#lang-btn").addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("ghaf-lang", lang); applyLang(); });
   // Keep the arrow span intact: make sure the label text is the first node of each pill.
   $$(".pill .pill-arrow").forEach((a) => { const p = a.parentElement; const t = english.get(p); p.textContent = ""; p.append(document.createTextNode(t.replace("→", "").trim()), a); english.set(p, t.replace("→", "").trim()); });
@@ -158,17 +164,21 @@
       const n = Math.round(Math.min(90, (w * h) / 16000));
       pts = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.6 + .3, s: Math.random() * .25 + .05, a: Math.random() * .6 + .2 }));
     };
+    let looping = false;
     const draw = () => {
+      looping = false;
       ctx.clearRect(0, 0, w, h);
       for (const p of pts) {
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fillStyle = document.documentElement.dataset.theme === "light" ? `rgba(35, 112, 74, ${p.a * .55})` : `rgba(190, 240, 205, ${p.a})`; ctx.fill();
         if (!reduce) { p.y -= p.s; if (p.y < -5) { p.y = h + 5; p.x = Math.random() * w; } }
       }
-      if (!reduce && heroVisible) requestAnimationFrame(draw);
+      if (!reduce && heroVisible) { looping = true; requestAnimationFrame(draw); }
     };
+    const kickDust = () => { if (!looping) requestAnimationFrame(draw); };
     let heroVisible = true;
-    new IntersectionObserver(([e]) => { const was = heroVisible; heroVisible = e.isIntersecting; if (heroVisible && !was) requestAnimationFrame(draw); }).observe($(".hero"));
+    new IntersectionObserver(([e]) => { const was = heroVisible; heroVisible = e.isIntersecting; if (heroVisible && !was) kickDust(); }).observe($(".hero"));
+    window.addEventListener("ghaf:motion", kickDust);
     window.addEventListener("resize", () => { resize(); if (reduce) draw(); });
     window.addEventListener("ghaf:theme", () => { if (reduce) draw(); });
     resize(); draw();
@@ -217,13 +227,13 @@
   const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; frame(); }); } };
   addEventListener("scroll", onScroll, { passive: true });
   addEventListener("resize", onScroll);
-  if (finePointer && !reduce) {
-    card.addEventListener("pointermove", (e) => { mx = (e.clientX / innerWidth - .5) * 2; my = (e.clientY / innerHeight - .5) * -2; onScroll(); });
+  if (finePointer) {
+    card.addEventListener("pointermove", (e) => { if (reduce) return; mx = (e.clientX / innerWidth - .5) * 2; my = (e.clientY / innerHeight - .5) * -2; onScroll(); });
     card.addEventListener("pointerleave", () => { mx = my = 0; onScroll(); });
   }
 
   // ---------------- Smooth wheel scrolling (mouse wheels only; keyboard, touch and trackpad momentum stay native) ----------------
-  if (finePointer && !reduce) {
+  if (finePointer) {
     let target = scrollY, current = scrollY, running = false;
     const max = () => document.documentElement.scrollHeight - innerHeight;
     const step = () => {
@@ -233,6 +243,7 @@
       if (running) requestAnimationFrame(step);
     };
     addEventListener("wheel", (e) => {
+      if (reduce) return;                                                  // reduced motion: native scrolling
       if (e.ctrlKey || e.deltaMode !== 0 && e.deltaMode !== 1) return; // pinch-zoom and page-mode wheels stay native
       if (Math.abs(e.deltaY) < 40 && e.deltaMode === 0) return;          // small deltas are trackpads: keep their own momentum
       e.preventDefault();
@@ -244,7 +255,7 @@
     addEventListener("keydown", () => { target = current = scrollY; });
     $$('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => {
       const el = document.getElementById(a.getAttribute("href").slice(1));
-      if (!el) return;
+      if (!el || reduce) return;
       e.preventDefault();
       target = clamp(el.getBoundingClientRect().top + scrollY - 70, 0, max());
       current = scrollY;
@@ -252,6 +263,23 @@
       el.setAttribute("tabindex", "-1"); el.focus({ preventScroll: true });
     }));
   }
+
+  // The reduce-motion switch can change while the page is open: settle everything where it should rest, or start again.
+  window.addEventListener("ghaf:motion", () => {
+    reduce = window.GhafTheme ? window.GhafTheme.reduced() : reduce;
+    if (reduce) {
+      for (const el of scrubs) el.style.transform = "";
+      wl.style.transform = "";
+      wr.style.transform = "";
+      tilt.style.transform = "";
+      wl.style.opacity = "";
+      wr.style.opacity = "";
+      card.style.setProperty("--pc", ".5");
+      $$("[data-count]").forEach(setCountFinal);
+      $$(".reveal").forEach((el) => el.classList.add("in"));
+    }
+    frame();
+  });
 
   applyLang();
   frame();

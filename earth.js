@@ -123,7 +123,9 @@ void main(){
   texture(0, "assets/earth-day.jpg");
   texture(1, "assets/earth-night.jpg");
 
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Reduced motion (the site switch or the system setting) can change while the page is open.
+  const reduced = () => (window.GhafTheme ? window.GhafTheme.reduced() : window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  let reduce = reduced();
   let rise = reduce ? 1 : 0, visible = false, raf = 0, start = performance.now(), t0 = performance.now();
   function size() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -145,5 +147,6 @@ void main(){
   function kick() { if (!raf) raf = requestAnimationFrame(draw); }
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); }, { rootMargin: "100px" }).observe(canvas);
   new ResizeObserver(kick).observe(canvas);
+  window.addEventListener("ghaf:motion", () => { reduce = reduced(); if (reduce) rise = 1; kick(); });
   return { setRise(p) { if (!reduce && Math.abs(p - rise) > 0.001) { rise = p; if (!visible) return; kick(); } } };
 })();
