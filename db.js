@@ -84,7 +84,7 @@ window.GhafDB = (function () {
   // ---- The "assistant" Edge Function (Gemini key and service role stay in Supabase) ----
   async function assistant(body) {
     const res = await fetch(`${URL}/functions/v1/assistant`, {
-      method: "POST", body: JSON.stringify(body), headers: headers(await tokenOrNull()), signal: AbortSignal.timeout(45000),
+      method: "POST", body: JSON.stringify(body), headers: headers(await tokenOrNull()), signal: AbortSignal.timeout(60000),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { const e = new Error(data.error || res.statusText); e.status = res.status; e.data = data; throw e; }
