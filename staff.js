@@ -19,10 +19,18 @@
   const D = {
     en: { rec: "Record compliance decision", accept: "Accept", refuse: "Refuse", open: "Open", close: "Close", last: "Decision", none: "No decision recorded", reason: "Reason", lang: "Language",
       whoLabel: "Who decides", all: "All", visitor: "Visitor", name: "Name", email: "Email", loadError: "Could not load the data. Please reload the page.",
-      actFail: "That did not work. Please try again.", query: "Admin chat test", ask: "Ask" },
+      actFail: "That did not work. Please try again.", query: "Admin chat test", ask: "Ask",
+      aiTitle: "AI assistant (Gemini)", aiOn: "On", aiOff: "Off", turnOff: "Switch the AI off", turnOn: "Switch the AI on",
+      aiHelpOn: "Gemini words chat answers and drafts document requests. Every fact still comes from the rule tables.",
+      aiHelpOff: "The AI is off. The chat answers from the rule tables only, and AI drafts are paused.",
+      aiOwnerOnly: "Only a decision owner can switch the AI on or off.", changedBy: "Last changed by" },
     ar: { rec: "تسجيل قرار الامتثال", accept: "قبول", refuse: "رفض", open: "فتح", close: "إغلاق", last: "القرار", none: "لم يُسجَّل قرار", reason: "السبب", lang: "اللغة",
       whoLabel: "من يقرر", all: "الكل", visitor: "زائر", name: "الاسم", email: "البريد الإلكتروني", loadError: "تعذّر تحميل البيانات. يُرجى إعادة تحميل الصفحة.",
-      actFail: "لم تنجح العملية. يُرجى المحاولة مرة أخرى.", query: "اختبار المحادثة للمسؤول", ask: "سؤال" },
+      actFail: "لم تنجح العملية. يُرجى المحاولة مرة أخرى.", query: "اختبار المحادثة للمسؤول", ask: "سؤال",
+      aiTitle: "مساعد الذكاء الاصطناعي (Gemini)", aiOn: "يعمل", aiOff: "متوقف", turnOff: "إيقاف الذكاء الاصطناعي", turnOn: "تشغيل الذكاء الاصطناعي",
+      aiHelpOn: "يصوغ Gemini إجابات المحادثة ويكتب مسودات طلب المستندات. تأتي كل معلومة من جداول القواعد.",
+      aiHelpOff: "الذكاء الاصطناعي متوقف. تجيب المحادثة من جداول القواعد فقط، وتتوقف مسودات الذكاء الاصطناعي.",
+      aiOwnerOnly: "يستطيع صاحب القرار فقط تشغيل الذكاء الاصطناعي أو إيقافه.", changedBy: "آخر تغيير بواسطة" },
   };
   const TONE = { Passes: "pass", "Needs information": "warn", "Some rules not met yet": "warn", "A person decides": "person" };
   // Rows store the label in the language the applicant used, so each filter option matches both.
@@ -36,6 +44,29 @@
   const whoLabel = (who) => { const w = WHO.find((x) => x.en === who || x.ar === who); return w ? w[L()] : (who || "—"); };
 
   const state = { tab: "results", who: "", admin: false, results: null, tickets: null, decisions: [], err: { results: false, tickets: false }, open: new Set(), replyFill: null };
+
+  let ai = null, aiBusy = false, aiMsg = "";
+  async function loadAI() { try { ai = await DB.aiSetting(); } catch { ai = null; } }
+  // The AI off switch (Session 8 guardrails): decision owners flip it; staff see its state.
+  function aiCard() {
+    const on = !!(ai && ai.ai_enabled);
+    const sw = owner ? h("button", { type: "button", class: `btn btn-sm ${on ? "btn-danger" : "btn-leaf"}`, role: "switch", "aria-checked": on ? "true" : "false", disabled: aiBusy || !ai,
+      onclick: async () => {
+        aiBusy = true; aiMsg = ""; draw();
+        try { await DB.setAI(!on); await loadAI(); }
+        catch (e) { if (e.status === 401) return location.replace("login.html?role=employee"); aiMsg = d().actFail; }
+        aiBusy = false; draw();
+      } }, aiBusy ? h("span", { class: "spin", "aria-hidden": "true" }) : null, on ? d().turnOff : d().turnOn) : null;
+    return h("section", { class: "card pad ai-card", "aria-labelledby": "ai-title" },
+      h("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem" },
+        h("h2", { id: "ai-title", class: "h2" }, d().aiTitle),
+        h("span", { class: `st ${ai ? (on ? "pass" : "warn") : "muted"}`, role: "status" }, ai ? (on ? d().aiOn : d().aiOff) : "—"),
+        h("span", { style: "margin-inline-start:auto" }, sw)),
+      h("p", { class: "dim small", style: "margin-top:.5rem" }, on ? d().aiHelpOn : d().aiHelpOff),
+      ai && ai.updated_by_email ? h("p", { class: "hint", style: "margin-top:.25rem" }, `${d().changedBy} `, h("span", { dir: "ltr" }, `${ai.updated_by_email} · ${G.fmtDate(ai.updated_at)}`)) : null,
+      !owner ? h("p", { class: "hint", style: "margin-top:.25rem" }, d().aiOwnerOnly) : null,
+      aiMsg ? h("p", { class: "err", role: "alert" }, aiMsg) : null);
+  }
 
   async function loadResults() {
     try { [state.results, state.decisions] = await Promise.all([DB.results(), DB.decisions()]); state.err.results = false; }
@@ -159,7 +190,7 @@
         ds.out.ticketId = kind === "t" ? Number(id) : null;
       } catch (err) {
         if (err.status === 401) return location.replace("login.html?role=employee");
-        ds.error = err.status === 403 ? t.notStaff : err.status === 404 ? t.notFound : err.status === 503 || err.status === 429 ? t.busy : t.failed;
+        ds.error = err.status === 403 ? t.notStaff : err.status === 404 ? t.notFound : err.message === "ai_off" ? t.aiOff : err.status === 503 || err.status === 429 ? t.busy : t.failed;
       }
       ds.busy = false; draw();
     } },
@@ -229,12 +260,13 @@
         h("label", {}, d().whoLabel, whoSel),
         h("label", { class: "end" }, h("input", { type: "checkbox", id: "admin-box", checked: state.admin, style: "accent-color:var(--leaf);width:18px;height:18px",
           onchange: (e) => { state.admin = e.target.checked; draw(); } }), a.admin)),
+      aiCard(),
       draftCard(),
       state.admin ? h("div", { class: "admin-grid" }, content, adminPanel()) : content));
     if (focusId) document.getElementById(focusId)?.focus();
   }
   draw();
   G.onLang(draw);
-  await Promise.all([loadResults(), loadTickets()]);
+  await Promise.all([loadResults(), loadTickets(), loadAI()]);
   draw();
 })();

@@ -146,7 +146,7 @@ window.GhafI18n = (function () {
       source: "Source:", copy: "Copy", copied: "Copied", copyFail: "Could not copy. Select the text and copy it.", use: "Use as ticket reply",
       useHint: "Fills the ticket's reply box. Press Save reply to save it.", needTicket: "Pick a ticket above to use the draft as its reply.",
       empty: "Type a request first.", notStaff: "Only staff can use this.", notFound: "That ticket or result could not be found. Please reload the page.",
-      failed: "The draft could not be made. Please try again.", busy: "The AI is busy right now. Please try again in a minute.",
+      failed: "The draft could not be made. Please try again.", busy: "The AI is busy right now. Please try again in a minute.", aiOff: "The AI is switched off by the decision owner. Write the request yourself, using the document rules.",
     },
     ar: {
       title: "سؤال الذكاء الاصطناعي: طلب مستند",
@@ -159,7 +159,7 @@ window.GhafI18n = (function () {
       source: "المصدر:", copy: "نسخ", copied: "تم النسخ", copyFail: "تعذّر النسخ. يُرجى تحديد النص ونسخه.", use: "استخدامها ردًّا على الطلب",
       useHint: "تملأ خانة الرد في الطلب. يُرجى الضغط على «حفظ الرد» لحفظه.", needTicket: "يُرجى اختيار طلب في الأعلى لاستخدام المسودة ردًّا عليه.",
       empty: "يُرجى كتابة الطلب أولًا.", notStaff: "هذه الأداة للموظفين فقط.", notFound: "تعذّر العثور على الطلب أو النتيجة. يُرجى إعادة تحميل الصفحة.",
-      failed: "تعذّرت كتابة المسودة. يُرجى المحاولة مرة أخرى.", busy: "الذكاء الاصطناعي مشغول الآن. يُرجى المحاولة بعد دقيقة.",
+      failed: "تعذّرت كتابة المسودة. يُرجى المحاولة مرة أخرى.", busy: "الذكاء الاصطناعي مشغول الآن. يُرجى المحاولة بعد دقيقة.", aiOff: "أوقف صاحب القرار الذكاء الاصطناعي. يُرجى كتابة الطلب يدويًا وفق قواعد المستندات.",
     },
   };
 

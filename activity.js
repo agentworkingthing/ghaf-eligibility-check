@@ -13,6 +13,7 @@
     filter: { en: "Filter", ar: "تصفية" }, ticket_status: { en: "Ticket status changed", ar: "تغيير حالة الطلب" },
     ticket_reply: { en: "Ticket reply", ar: "رد على الطلب" }, record_decision: { en: "Compliance decision recorded", ar: "تسجيل قرار الامتثال" },
     ai_draft_request: { en: "AI document request draft", ar: "مسودة طلب مستند بالذكاء الاصطناعي" },
+    ai_switch: { en: "AI switched on or off", ar: "تشغيل الذكاء الاصطناعي أو إيقافه" },
   };
   const T = { en: { notAllowed: "Not allowed", back: "Back", loadError: "Could not load the data. Please reload the page." },
     ar: { notAllowed: "غير مسموح", back: "رجوع", loadError: "تعذّر تحميل البيانات. يُرجى إعادة تحميل الصفحة." } };

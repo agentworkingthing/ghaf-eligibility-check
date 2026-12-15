@@ -97,6 +97,13 @@ window.GhafDB = (function () {
   // Staff: a document-request draft built from document_rules and the record picked.
   const draft = (p) => assistant({ action: "draft", ...p });
 
+  // ---- The AI off switch (Session 8 guardrails): anyone can read it, only a decision owner can change it ----
+  async function aiSetting() {
+    const rows = await call("/rest/v1/app_settings?select=ai_enabled,updated_by_email,updated_at&id=eq.1");
+    return rows && rows[0] ? rows[0] : { ai_enabled: false };
+  }
+  const setAI = (on) => authed("/rest/v1/rpc/set_ai_enabled", { method: "POST", body: { _on: !!on } });
+
   // ---- Customers ----
   const myTickets = () => authed("/rest/v1/tickets?select=id,question,status,reply,created_at&order=created_at.desc&limit=50");
   const myLatestBusiness = () => authed("/rest/v1/rpc/my_latest_business", { method: "POST", body: {} });
@@ -110,5 +117,5 @@ window.GhafDB = (function () {
   const activity = () => authed("/rest/v1/activity_log?select=*&order=created_at.desc&limit=500");
 
   return { session, signIn, signOut, me, createTicket, log, word, saveResult, draft, myTickets, myLatestBusiness,
-    results, tickets, decisions, updateTicket, recordDecision, activity };
+    results, tickets, decisions, updateTicket, recordDecision, activity, aiSetting, setAI };
 })();

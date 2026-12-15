@@ -12,8 +12,25 @@ const MAX_QUESTION = 500, MAX_PER_HOUR = 20, MAX_WORDING = 900, MAX_DRAFT_REQUES
 const ALLOWED_ORIGINS = ["https://agentworkingthing.github.io", "http://localhost:8771", "http://127.0.0.1:8771"];
 
 // ------------------------------------------------------------------ Gemini
+// The off switch (app_settings.ai_enabled), set only by a decision owner. Read at most every 15 seconds.
+// If it cannot be read, the AI stays off: the site still answers from the rule tables.
+let aiState = { on: false, at: 0 };
+async function aiEnabled() {
+  if (Date.now() - aiState.at < 15000) return aiState.on;
+  let on = false;
+  try {
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/app_settings?select=ai_enabled&id=eq.1`,
+      { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") }, signal: AbortSignal.timeout(4000) });
+    const rows = res.ok ? await res.json() : [];
+    on = !!(rows[0] && rows[0].ai_enabled);
+  } catch { on = false; }
+  aiState = { on, at: Date.now() };
+  return on;
+}
+
 // Tries each model in order; a missing, busy (429/503) or slow model falls through to the next one.
 async function gemini(system, user, only) {
+  if (!(await aiEnabled())) { const e = new Error("ai_off"); e.off = true; throw e; }
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) throw new Error("no key");
   const failed = [];
@@ -117,7 +134,7 @@ async function word(question, lang) {
   if (!rule.names || !rule.names.length) return { text: rule.text, ai: false };
   let out;
   try { out = await gemini(WORD_SYSTEM, `LANGUAGE: ${lang === "ar" ? "Arabic" : "English"}\nFACTS:\n${rule.text}`); }
-  catch (e) { console.log("wording skipped:", e?.message ?? e); return { text: rule.text, ai: false, why: "busy" }; }
+  catch (e) { console.log("wording skipped:", e?.message ?? e); return { text: rule.text, ai: false, why: e?.off ? "off" : "busy" }; }
   const problem = wordingProblem(out.text, rule.text, rule.names, ALL_NAMES);
   if (problem) { console.log("wording not used:", problem); return { text: rule.text, ai: false, why: problem }; }
   return { text: out.text, ai: true, model: out.model };
@@ -292,12 +309,13 @@ async function draft(token, p) {
       const problem = draftProblem(out.text, facts);
       if (problem) console.log("draft not used:", problem);
       else { text = out.text; ai = out.text !== DRAFT_FALLBACK[useLang]; }
-    } catch (e) { console.log("draft skipped:", e?.message ?? e); failed = true; }
+    } catch (e) { console.log("draft skipped:", e?.message ?? e); failed = e?.off ? "off" : true; }
   }
   // Logged as the staff member, like every other staff action.
   await asUserPost(token, "/rest/v1/rpc/log_activity", { _action: "ai_draft_request",
     _inputs: { request: req, ...(ticket ? { ticket_id: ticket.id } : {}), ...(result ? { result_id: result.id } : {}), language: useLang, source_rows: facts.sources, ai_used: ai },
-    _summary: scrubPii(failed ? "AI draft failed" : text).slice(0, 200) });
+    _summary: scrubPii(failed === "off" ? "AI is switched off" : failed ? "AI draft failed" : text).slice(0, 200) });
+  if (failed === "off") return { status: 503, body: { error: "ai_off", sources: facts.sources } };
   if (failed) return { status: 503, body: { error: "busy", sources: facts.sources } };
   return { status: 200, body: { ok: true, text, ai, lang: useLang, sources: facts.sources } };
 }

@@ -200,14 +200,17 @@ window.Ghaf = (function () {
       const reply = C.answer(q, items, ql);
       const m = push(q, reply);
       DB.log("chat_question", { question: q, language: ql, ...(reply.blocked ? { blocked: reply.blocked } : {}) }, reply.text).catch(() => {});
-      if (reply.names && reply.names.length) {
-        m.wording = true;
-        const msgs = chat.msgs;
-        DB.word(q, ql).then((r) => { if (r && r.ai && r.text) { m.text = r.text; m.ai = true; } })
-          .catch(() => { /* AI busy or offline: the rule answer stays */ })
-          .finally(() => { m.wording = false; if (chat.msgs === msgs) drawChat(); });
-      }
       drawChat(); focusInput();
+      // Then ask Gemini for friendlier wording, only while the decision owner has the AI switched on.
+      if (!reply.names || !reply.names.length) return;
+      const msgs = chat.msgs;
+      let aiOn = false;
+      try { aiOn = (await DB.aiSetting()).ai_enabled; } catch { aiOn = false; }
+      if (!aiOn || chat.msgs !== msgs) return;
+      m.wording = true; drawChat();
+      DB.word(q, ql).then((r) => { if (r && r.ai && r.text) { m.text = r.text; m.ai = true; } })
+        .catch(() => { /* AI busy or offline: the rule answer stays */ })
+        .finally(() => { m.wording = false; if (chat.msgs === msgs) drawChat(); });
     }
     const msgEls = chat.msgs.map((m, i) => {
       const r = m.reply;
@@ -243,7 +246,12 @@ window.Ghaf = (function () {
     const fab = h("button", { type: "button", class: "chat-fab", "aria-label": p.openChat, "aria-expanded": chat.open ? "true" : "false",
       onclick: () => { chat.open = !chat.open; chat.hint = false; drawChat(); if (chat.open) focusInput(); } },
       h("span", { html: ICON.msg, style: "display:contents" }), !chat.open && chat.hint ? h("span", { class: "chat-badge", "aria-hidden": "true" }, "1") : null);
+    // Keep what is being typed (and the cursor) across a redraw, e.g. when the AI wording arrives.
+    const old = document.getElementById("chat-q");
+    const typed = old ? old.value : "", hadFocus = old && document.activeElement === old;
     dock.replaceChildren(...[win, hint, fab].filter(Boolean));
+    if (typed && document.getElementById("chat-q")) document.getElementById("chat-q").value = typed;
+    if (hadFocus) document.getElementById("chat-q")?.focus();
     log.scrollTop = log.scrollHeight;
   }
 
