@@ -299,9 +299,10 @@ section { position: relative; }
 @media (max-width: 52rem) { .story-grid { grid-template-columns: 1fr; } }
 
 /* ---------- Outro ---------- */
-.outro { text-align: center; padding: 3rem 1rem 6rem; overflow: hidden; }
-.outro-mega { margin: 0 0 3rem; white-space: nowrap; font-size: clamp(4rem, 15vw, 13rem); font-weight: 750; letter-spacing: -.05em; line-height: 1; padding-bottom: .12em;
-  background: linear-gradient(100deg, var(--sand) 0 30%, var(--glow) 45%, var(--leaf) 55%, var(--sand) 70%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.outro { text-align: center; padding: 3rem 1rem 6rem; overflow: hidden; overflow: clip; }
+/* The box is as wide as the text: the gradient is clipped to the text, so letters outside the box would not be painted. */
+.outro-mega { width: max-content; margin: 0 0 3rem; white-space: nowrap; font-size: clamp(4rem, 15vw, 13rem); font-weight: 750; letter-spacing: -.05em; line-height: 1; padding-bottom: .12em;
+  background: linear-gradient(90deg, var(--sand) 0 47%, var(--glow) 62%, var(--leaf) 82%, var(--sand) 97%); background-size: 50% 100%; background-repeat: repeat-x; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .outro .h2 { margin-bottom: .8rem; }
 .outro .hero-cta { margin-top: 2rem; }
 
@@ -353,3 +354,7 @@ section { position: relative; }
   .mark-glow .draw path { transition: none; stroke-dashoffset: 0; }
   .mark-glow .nodes circle { opacity: 1; transition: none; }
 }
+
+/* Wide, moving content is clipped, not scrollable: "hidden" can still be scrolled sideways by focus or
+   scrollIntoView, which shifts a whole section; "clip" cannot. */
+.marquee-sec, .repeat, .card3d-sec, .clients, .planet, .hero { overflow: clip; }

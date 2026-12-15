@@ -108,7 +108,11 @@
       const reply = h("textarea", { class: "in", id: `reply-${t.id}`, rows: "2", maxlength: "2000", "aria-label": `${a.reply} #${t.id}`, placeholder: a.reply });
       reply.value = state.replyFill && state.replyFill.id === t.id ? state.replyFill.text : (t.reply || "");
       const save = async (patch) => {
-        try { await DB.updateTicket(t.id, patch); Object.assign(t, patch); flash(true); }
+        try {
+          await DB.updateTicket(t.id, patch); Object.assign(t, patch); flash(true);
+          // The database blanks phone numbers and e-mails in replies: show what was actually stored.
+          if ("reply" in patch) { const fresh = (await DB.tickets()).find((x) => x.id === t.id); if (fresh) { t.reply = fresh.reply; reply.value = fresh.reply || ""; } }
+        }
         catch (e) { if (e.status === 401) return location.replace("login.html?role=employee"); flash(false); }
       };
       return h("article", { class: "card tk" },

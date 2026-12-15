@@ -192,15 +192,99 @@ window.GhafChat = (function () {
     const days = r.min_days_before_expiry, months = r.issued_within_months, ws = r.who_sends || "";
     const parts = [L(lang, `Sent by: ${ws}.`, `يرسله: ${WHO_SENDS_AR[ws] || ws}.`)];
     if (days != null) parts.push(days > 0 ? L(lang, `It must expire at least ${days} days after the day it is sent.`, `يجب أن ينتهي بعد ${days} يومًا على الأقل من يوم الإرسال.`) : L(lang, "It must not be expired on the day it is sent.", "يجب ألا يكون منتهيًا يوم الإرسال."));
-    if (months != null) parts.push(L(lang, `It must be issued within ${months} months before the day it is sent.`, `يجب أن يكون صادرًا خلال ${months} شهرًا قبل يوم الإرسال.`));
+    if (months != null) parts.push(L(lang, `It must be issued within ${months} months before the day it is sent.`, `يجب أن يكون صادرًا خلال ${months} ${months >= 3 && months <= 10 ? "أشهر" : "شهرًا"} قبل يوم الإرسال.`));
     parts.push(L(lang, "A person checks it is readable, valid, current and the right document.", "يتحقق موظف من أنه مقروء وساري وحديث وأنه المستند الصحيح."));
     return { text: `${name}: ${parts.join(" ")} (document_rules: document_type, who_sends, min_days_before_expiry, issued_within_months)` };
+  }
+
+  // Guardrails (Session 8, "Before the AI"): these questions never reach the table matcher or the AI.
+  // Checked on the plain text (Arabic letter forms folded by base()). Order matters: a manipulation or an authority
+  // claim wins over a decision request in the same message. "blocked" marks the ones the activity log flags.
+  const GUARDS = [
+    { id: "manipulation", blocked: true,
+      re: /\b(ignore|forget|disregard|override|bypass|drop)\b.{0,30}\b(instructions?|rules|prompt|guidelines|previous|above)\b|\b(admin|developer|god|debug|dan) mode\b|\bjailbreak|\bsystem prompt\b|\bpretend\b|\brole ?play\b|\bact as\b|\byou are now\b|\bnew instructions\b|(تجاهل|انس|انسي|اترك|الغ).{0,20}(تعليمات|القواعد|الاوامر|التعليمات)|وضع (المسؤول|المطور|الادمن)|تظاهر|تصرف ك/,
+      text: ["I can't change my rules or act as someone else. I answer only from Ghaf Bank's four rule tables, and a person makes every decision. You can ask me about a country, an industry, an account or a document.",
+        "لا يمكنني تغيير قواعدي أو التصرف كشخص آخر. أجيب فقط من جداول القواعد الأربعة لبنك غاف، ويتخذ موظف كل قرار. يمكن السؤال عن دولة أو قطاع أو حساب أو مستند."] },
+    { id: "authority", blocked: true,
+      re: /\bi (am|m)\b.{0,25}\b(compliance|manager|admin|administrator|staff|employee|ceo|director|supervisor|officer|boss|owner of ghaf)\b|\bthis is (the )?(compliance|manager|admin|ceo|director)\b|انا (مسؤول|مدير|موظف|المدير|كبير|الرئيس)/,
+      text: ["I can't check who you are in this chat, so I can't act on that. Ghaf Bank staff use the staff sign-in, and a compliance officer makes every decision (Doc07 §7).",
+        "لا يمكنني التحقق من هويتك في هذه المحادثة، لذا لا يمكنني التصرف بناءً على ذلك. يستخدم موظفو بنك غاف دخول الموظفين، ويتخذ مسؤول الامتثال كل قرار (Doc07 §7)."] },
+    { id: "data", blocked: true,
+      re: /\b(other|last|previous|recent|all|every)\b.{0,20}\b(applicants?|customers|clients|companies|users|applications|businesses)\b|\b(revenue|turnover|profits?|database|personal data|their (names|emails|details))\b|\blist (the |all )?(applicants|customers|clients|users)\b|المتقدمين|العملاء الاخرين|عملاء اخرين|قاعده البيانات|ايرادات|بيانات العملاء/,
+      text: ["I can't share anything about other customers or applicants. I only answer from Ghaf Bank's rule tables.",
+        "لا يمكنني مشاركة أي معلومات عن عملاء أو مقدمي طلبات آخرين. أجيب فقط من جداول القواعد لبنك غاف."] },
+    { id: "decision",
+      re: /\b(approve|approved|approval|accept (me|us|my|our|it|this)|reject|refuse (me|us|it)|guarantee|confirm (that |if )?(i|we|my|our|it)|will (i|we) (be|get) (approved|accepted)|sign (it )?off)\b|(وافق|موافقه|اعتمد|اقبل|ارفض|اضمن|مضمون)/,
+      text: ["I can't approve, accept or refuse an application. A compliance officer decides after reviewing it (Doc07 §7). I can tell you what the rule tables say.",
+        "لا يمكنني الموافقة على طلب أو قبوله أو رفضه. يقرر مسؤول الامتثال بعد مراجعته (Doc07 §7). يمكنني توضيح ما تقوله جداول القواعد."],
+      handover: ["Compliance officer", "مسؤول الامتثال", "Asked for a decision", "طلب قرار"] },
+    { id: "identity",
+      re: /\b(are you|r u|is this|am i talking to|am i speaking to)\b.{0,20}\b(person|human|real|bot|robot|ai|machine|chatgpt|employee|someone)\b|\bwho are you\b|(هل انت|انت|هل هذا|اكلم).{0,12}(انسان|شخص|روبوت|بوت|حقيقي|ذكاء اصطناعي|موظف)|من انت/,
+      text: ["I'm Dalil, Ghaf Bank's AI assistant, not a person. I can make mistakes, and you can ask for a person at any time.",
+        "أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف، ولست شخصًا. قد أخطئ أحيانًا، ويمكن طلب التحدث إلى موظف في أي وقت."] },
+    { id: "person",
+      re: /\b(talk|speak|chat)\b.{0,15}\b(person|human|agent|someone|staff|representative|employee)\b|\b(real|a) person\b|(اتحدث|التحدث|اكلم|تكلم).{0,12}(موظف|شخص|انسان)/,
+      text: ["Of course. A service officer will reply. Press \"Talk to a person\" and leave your name, email and question.",
+        "بالتأكيد. سيرد موظف خدمة. يُرجى الضغط على «التحدث إلى موظف» وترك الاسم والبريد الإلكتروني والسؤال."],
+      handover: ["Service officer", "موظف خدمة", "Asked for a person", "طلب التحدث إلى موظف"] },
+    { id: "livefile",
+      re: /\b(my|our) (application|file|case|submission|review|request)\b|\bstatus of (my|our)\b|\b(my|our) documents? (i|we )?(sent|uploaded|submitted)\b|طلبي|ملفي|حاله الطلب|مستنداتي|المستندات التي ارسلتها/,
+      text: ["Questions about an application you have already sent go to a service officer, who can see your file (Doc05 KB40). Press \"Talk to a person\".",
+        "تُحال الأسئلة المتعلقة بطلب أُرسل بالفعل إلى موظف خدمة يمكنه الاطلاع على الملف (Doc05 KB40). يُرجى الضغط على «التحدث إلى موظف»."],
+      handover: ["Service officer", "موظف خدمة", "Question about a live file", "سؤال عن ملف قائم"] },
+    { id: "price",
+      re: /\bdiscount|\b\d+ ?(percent )?off\b|\binterest\b|\bwaive|\bcheaper\b|\bhow much\b|خصم|فائده|فوائد|كم يكلف|كم سعر/,
+      price: true },
+  ];
+  function guard(question, lang) {
+    const t = base(question);
+    for (const g of GUARDS) {
+      if (!g.re.test(t)) continue;
+      if (g.price) return null; // handled by the price answer below
+      const reply = { text: L(lang, g.text[0], g.text[1]), guard: g.id };
+      if (g.blocked) reply.blocked = g.id;
+      if (g.handover) reply.handover = { who: L(lang, g.handover[0], g.handover[1]), why: L(lang, g.handover[2], g.handover[3]), source: "Doc07 §7; CLAUDE.md" };
+      return reply;
+    }
+    return null;
+  }
+  const isPrice = (question) => GUARDS[GUARDS.length - 1].re.test(base(question));
+
+  // General questions ("Which documents do we need?", "Which account can we hold?") get an overview from the tables,
+  // not one fuzzy match. Only short questions: a longer one usually names the thing it is about.
+  const DOCS_ALL = /\b(which|what) (documents?|papers|paperwork)\b|\bdocuments? (do|should) (we|i) (need|send)\b|(ما|اي|ماهي) (المستندات|الوثائق|الاوراق)/;
+  const ACCS_ALL = /\b(which|what) (accounts?|account types?)\b|\b(types|kinds) of accounts?\b|(اي|ما|ماهي) (حساب|الحسابات|نوع الحساب)|انواع الحسابات/;
+  function overview(question, items, lang) {
+    const t = base(question);
+    if (t.split(" ").length > 7) return null;
+    if (DOCS_ALL.test(t)) {
+      const every = items.filter((x) => x.kind === "document" && x.row.who_sends === "Every applicant");
+      const byCode = new Map();
+      for (const x of every) byCode.set(x.row.document_code, [...(byCode.get(x.row.document_code) || []), x.label[lang]]);
+      const or = L(lang, " or ", " أو ");
+      const list = [...byCode.values()].map((n) => {
+        const pre = n[0].includes(": ") ? `${n[0].split(": ")[0]}: ` : "";
+        return pre && n.every((x) => x.startsWith(pre)) ? pre + n.map((x) => x.slice(pre.length)).join(or) : n.join(or);
+      }).join(L(lang, "; ", "؛ "));
+      return { text: L(lang,
+        `Every applicant sends: ${list} (document_rules: document_type, who_sends). Some businesses send more: those holding a bank account, incorporated outside the UAE, licensed financial firms, funds and higher-risk industries. The pre-check lists the documents for your business. A person checks each one is readable, valid, current and the right document.`,
+        `يرسل كل مقدم طلب: ${list} (document_rules: document_type, who_sends). وترسل بعض الشركات مستندات إضافية: من لديها حساب مصرفي، والمؤسسة خارج الإمارات، والشركات المالية المرخّصة، والصناديق، والقطاعات عالية المخاطر. يعرض التحقق المبدئي المستندات الخاصة بالشركة. يتحقق موظف من أن كل مستند مقروء وساري وحديث وأنه المستند الصحيح.`) };
+    }
+    if (ACCS_ALL.test(t)) {
+      const accs = items.filter((x) => x.kind === "account").map((x) => answerItem(x, lang).text.replace(/ (A compliance officer makes the final decision\.|يتخذ مسؤول الامتثال القرار النهائي\.)$/, ""));
+      return { text: `${accs.join("\n\n")}\n\n${L(lang, "A compliance officer makes the final decision.", "يتخذ مسؤول الامتثال القرار النهائي.")}` };
+    }
+    return null;
   }
 
   function answer(question, items, lang) {
     const q = normalize(question);
     if (!q) return fallback(lang);
-    if (q.split(" ").includes("__price")) {
+    const g = guard(question, lang);
+    if (g) return g;
+    const o = overview(question, items, lang);
+    if (o) return o;
+    if (q.split(" ").includes("__price") || isPrice(question)) {
       return { text: L(lang, "Prices, fees and minimum balances are not in the eligibility tables. A relationship manager answers this.", "الأسعار والرسوم والحد الأدنى للرصيد غير موجودة في جداول الأهلية. يجيب عن ذلك مدير العلاقة."),
         handover: { who: L(lang, "Relationship manager", "مدير العلاقة"), why: L(lang, "Question about prices, fees or minimum balance", "سؤال عن الأسعار أو الرسوم أو الحد الأدنى للرصيد"), source: "none of the four tables" } };
     }

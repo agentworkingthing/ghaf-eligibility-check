@@ -199,7 +199,7 @@ window.Ghaf = (function () {
       const ql = /[؀-ۿ]/.test(q) ? "ar" : (/[a-z]/i.test(q) ? "en" : lang);
       const reply = C.answer(q, items, ql);
       const m = push(q, reply);
-      DB.log("chat_question", { question: q, language: ql }, reply.text).catch(() => {});
+      DB.log("chat_question", { question: q, language: ql, ...(reply.blocked ? { blocked: reply.blocked } : {}) }, reply.text).catch(() => {});
       if (reply.names && reply.names.length) {
         m.wording = true;
         const msgs = chat.msgs;

@@ -325,7 +325,7 @@
             if (!ok) docShort = docShort || L(lang, "too old", "قديم");
             (ok ? lines : docIssues).push(L(lang,
               `Issued ${fmt(iss)}; must be issued within ${doc.issued_within_months} months before today (on or after ${fmt(limit)}).`,
-              `صدر في ${fmt(iss)}؛ يجب أن يصدر خلال ${doc.issued_within_months} شهرًا قبل اليوم (في ${fmt(limit)} أو بعده).`));
+              `صدر في ${fmt(iss)}؛ يجب أن يصدر خلال ${doc.issued_within_months} ${doc.issued_within_months >= 3 && doc.issued_within_months <= 10 ? "أشهر" : "شهرًا"} قبل اليوم (في ${fmt(limit)} أو بعده).`));
           }
         }
         if (doc.min_days_before_expiry == null && doc.issued_within_months == null)
