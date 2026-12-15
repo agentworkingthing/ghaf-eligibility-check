@@ -52,9 +52,11 @@ section { position: relative; }
 [dir="rtl"] .pill-arrow { transform: scaleX(-1); }
 
 /* ---------- Navigation ---------- */
-.nav { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem clamp(1rem, 3vw, 2rem);
+/* Three columns: the two outer ones share the leftover space equally, so the links sit at the exact centre. */
+.nav { position: fixed; inset: 0 0 auto; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; padding: .8rem clamp(1rem, 3vw, 2rem);
   transition: background-color 250ms ease, backdrop-filter 250ms ease, border-color 250ms ease; border-bottom: 1px solid transparent; }
 .nav.scrolled { background: rgb(11 22 18 / .72); backdrop-filter: blur(14px); border-bottom-color: var(--line); }
+.nav .brand { justify-self: start; }
 .brand { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; }
 .brand-word { font-size: 1.25rem; letter-spacing: -.01em; white-space: nowrap; }
 .brand-word b { font-weight: 750; }
@@ -62,10 +64,11 @@ section { position: relative; }
 .nav-links { display: flex; gap: .3rem; padding: .25rem; border: 1px solid var(--line); border-radius: 999px; }
 .nav-links a { text-decoration: none; font-size: .88rem; color: var(--dim); padding: .35rem .8rem; border-radius: 999px; transition: color 150ms ease, background-color 150ms ease; }
 .nav-links a:hover { color: var(--sand); background: rgb(239 230 210 / .06); }
-.nav-actions { display: flex; align-items: center; gap: .6rem; }
+.nav-actions { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; grid-column: 3; justify-self: end; white-space: nowrap; }
 .lang-btn, .nav-staff { font: inherit; font-size: .88rem; background: none; border: 0; color: var(--dim); cursor: pointer; text-decoration: none; padding: .4rem .5rem; }
 .lang-btn:hover, .nav-staff:hover { color: var(--sand); }
-@media (max-width: 62rem) { .nav-links { display: none; } }
+/* The centred links need both side columns as wide as the actions; below that width they hide instead of overlapping. */
+@media (max-width: 75rem) { .nav-links { display: none; } }
 @media (max-width: 30rem) { .nav .pill { display: none; } }
 
 /* ---------- Hero ---------- */

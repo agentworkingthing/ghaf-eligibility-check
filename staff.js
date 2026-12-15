@@ -1,230 +1,236 @@
-// Staff page: sign in, then read saved pre-check results and answer tickets.
-// What staff can read or change is decided by the database rules, not by this page.
-(function () {
-  const I = window.GhafI18n;
-  const DB = window.GhafDB;
-  const root = document.getElementById("app");
+// Staff dashboard (Lovable employee.tsx + DocDraftCard.tsx): pre-check results with compliance decisions,
+// tickets with status and reply, the "Who decides" filter, the AI document-request draft, and the chat matching view.
+// Little motion here on purpose: press feedback and short fades only.
+(async function () {
+  const { h, icon, I, DB, data } = window.Ghaf;
+  const G = window.Ghaf;
+  const me = await DB.me();
+  if (me.role !== "staff" && me.role !== "decision_owner") { location.replace("login.html?role=employee"); return; }
+  const owner = me.role === "decision_owner";
 
-  const T = {
-    en: { title: "Staff", signIn: "Sign in", email: "E-mail", password: "Password", signingIn: "Signing in…",
-      badLogin: "The e-mail or password is not right.", notOfficer: "This account is not set up as Ghaf staff.", netFail: "Could not reach the database. Please try again.",
-      signOut: "Sign out", results: "Pre-check results", tickets: "Tickets", who: "Who decides", all: "All", refresh: "Refresh",
-      date: "Date", country: "Country", industry: "Industry", account: "Account", outcome: "Outcome", reason: "Reason", empty: "Nothing here yet.",
-      status: "Status", name: "Name", mail: "E-mail", question: "Question", why: "Why it stopped", appAnswer: "What the tool said", source: "Source",
-      reply: "Reply", saveReply: "Save reply", saved: "Saved.", saveFail: "Not saved. Please try again.", back: "Back to the pre-check", lang: "Language",
-      signedInAs: "Signed in as", loadFail: "Could not load. Please press Refresh.",
-      draftTitle: "Draft a document request (AI)", draftAsk: "Which documents? (e.g. trade licence and bank statements)", draftBtn: "Draft", drafting: "Drafting…",
-      draftNote: "Drafted by AI (Gemini) only from document_rules (Doc07 §3). It can make mistakes: read it before you use it.",
-      draftUse: "Use as reply", draftBusy: "The AI is busy right now. Please try again in a minute.", draftFail: "Could not draft. Please try again.",
-      draftPlain: "No AI wording for this one: these are the table's words." },
-    ar: { title: "الموظفون", signIn: "تسجيل الدخول", email: "البريد الإلكتروني", password: "كلمة المرور", signingIn: "جارٍ تسجيل الدخول…",
-      badLogin: "البريد الإلكتروني أو كلمة المرور غير صحيحة.", notOfficer: "هذا الحساب غير مُعدّ كحساب موظف في بنك غاف.", netFail: "تعذّر الوصول إلى قاعدة البيانات. يُرجى المحاولة مرة أخرى.",
-      signOut: "تسجيل الخروج", results: "نتائج التحقق المبدئي", tickets: "الطلبات", who: "من يقرر", all: "الكل", refresh: "تحديث",
-      date: "التاريخ", country: "الدولة", industry: "القطاع", account: "الحساب", outcome: "النتيجة", reason: "السبب", empty: "لا يوجد شيء بعد.",
-      status: "الحالة", name: "الاسم", mail: "البريد الإلكتروني", question: "السؤال", why: "سبب التوقف", appAnswer: "ما قالته الأداة", source: "المصدر",
-      reply: "الرد", saveReply: "حفظ الرد", saved: "تم الحفظ.", saveFail: "لم يُحفظ. يُرجى المحاولة مرة أخرى.", back: "العودة إلى التحقق المبدئي", lang: "اللغة",
-      signedInAs: "تم الدخول باسم", loadFail: "تعذّر التحميل. يُرجى الضغط على «تحديث».",
-      draftTitle: "صياغة طلب مستندات (ذكاء اصطناعي)", draftAsk: "أي مستندات؟ (مثل الرخصة التجارية وكشوف الحساب)", draftBtn: "صياغة", drafting: "جارٍ الصياغة…",
-      draftNote: "صاغها الذكاء الاصطناعي (Gemini) من جدول document_rules فقط (Doc07 §3). قد يخطئ، فاقرأها قبل استخدامها.",
-      draftUse: "استخدامها كرد", draftBusy: "الذكاء الاصطناعي مشغول الآن. يُرجى المحاولة بعد دقيقة.", draftFail: "تعذّرت الصياغة. يُرجى المحاولة مرة أخرى.",
-      draftPlain: "لا صياغة بالذكاء الاصطناعي هنا: هذا نص الجداول." },
+  G.header({
+    roleTag: (l) => (owner ? I.page[l].ownerTag : I.page[l].staffTag),
+    actions: (l) => [
+      owner ? h("a", { class: "hbtn desk-only", href: "activity.html", "aria-label": I.page[l].activity }, icon("scroll"), h("span", { class: "lbl" }, I.page[l].activity)) : null,
+      G.hbtn({ onclick: () => G.signOutTo("./"), label: I.ui[l].logout, iconName: "logout" }),
+    ],
+  });
+
+  const D = {
+    en: { rec: "Record compliance decision", accept: "Accept", refuse: "Refuse", open: "Open", close: "Close", last: "Decision", none: "No decision recorded", reason: "Reason", lang: "Language",
+      whoLabel: "Who decides", all: "All", visitor: "Visitor", name: "Name", email: "Email", loadError: "Could not load the data. Please reload the page.",
+      actFail: "That did not work. Please try again.", query: "Admin chat test", ask: "Ask" },
+    ar: { rec: "تسجيل قرار الامتثال", accept: "قبول", refuse: "رفض", open: "فتح", close: "إغلاق", last: "القرار", none: "لم يُسجَّل قرار", reason: "السبب", lang: "اللغة",
+      whoLabel: "من يقرر", all: "الكل", visitor: "زائر", name: "الاسم", email: "البريد الإلكتروني", loadError: "تعذّر تحميل البيانات. يُرجى إعادة تحميل الصفحة.",
+      actFail: "لم تنجح العملية. يُرجى المحاولة مرة أخرى.", query: "اختبار المحادثة للمسؤول", ask: "سؤال" },
   };
-  const OUTCOME = {
-    "Looks complete": { tone: "pass", ar: "يبدو مكتملًا" },
-    "Needs attention": { tone: "attention", ar: "يحتاج إلى مراجعة" },
-    "With a person": { tone: "person", ar: "لدى موظف" },
-  };
-  const STATUS = { Open: "مفتوح", "In progress": "قيد المعالجة", Resolved: "تم الحل" };
-  // Rows keep the label in the language the visitor used, so each filter option matches both.
+  const TONE = { Passes: "pass", "Needs information": "warn", "Some rules not met yet": "warn", "A person decides": "person" };
+  // Rows store the label in the language the applicant used, so each filter option matches both.
   const WHO = [
-    { en: "Compliance officer", ar: "مسؤول الامتثال" },
-    { en: "Senior compliance officer", ar: "كبير مسؤولي الامتثال" },
-    { en: "Relationship manager", ar: "مدير العلاقة" },
-    { en: "Service officer", ar: "موظف خدمة" },
+    { en: "Compliance officer", ar: "مسؤول الامتثال" }, { en: "Senior compliance officer", ar: "كبير مسؤولي الامتثال" },
+    { en: "Relationship manager", ar: "مدير العلاقة" }, { en: "Service officer", ar: "موظف خدمة" },
   ];
-  const matchWho = (v, f) => !f || WHO.some((w) => w.en === f && (v === w.en || v === w.ar));
+  const matchWho = (who, f) => f === "" || WHO.some((w) => w.en === f && (who === w.en || who === w.ar));
+  const L = () => G.lang;
+  const d = () => D[L()];
+  const whoLabel = (who) => { const w = WHO.find((x) => x.en === who || x.ar === who); return w ? w[L()] : (who || "—"); };
 
-  const state = { lang: sessionStorage.getItem("ghaf-staff-lang") || "en", tab: "tickets", who: "", results: null, tickets: null, error: "" };
+  const state = { tab: "results", who: "", admin: false, results: null, tickets: null, decisions: [], err: { results: false, tickets: false }, open: new Set(), replyFill: null };
 
-  function h(tag, attrs, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v == null || v === false) continue;
-      if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-      else el.setAttribute(k, v === true ? "" : v);
-    }
-    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
-    return el;
+  async function loadResults() {
+    try { [state.results, state.decisions] = await Promise.all([DB.results(), DB.decisions()]); state.err.results = false; }
+    catch (e) { if (e.status === 401) return location.replace("login.html?role=employee"); state.err.results = true; }
   }
-  const t = () => T[state.lang];
-  const fmt = (d) => new Date(d).toLocaleString(state.lang === "ar" ? "ar-AE-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
-  const countryName = (code) => {
-    if (!code) return "—";
-    try { return new Intl.DisplayNames([state.lang], { type: "region" }).of(code) || code; } catch { return code; }
-  };
-
-  function header(signedIn) {
-    document.documentElement.lang = state.lang;
-    document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
-    return h("header", { class: "top" },
-      h("div", { class: "wrap top-row" },
-        h("a", { href: "./", class: "logo", "aria-label": "Ghaf Bank" },
-          h("span", { class: "wordmark" }, h("span", { class: "wm-en" }, h("b", {}, "ghaf"), " bank"), h("span", { class: "wm-ar", lang: "ar" }, "بنك الغاف"))),
-        h("div", { class: "top-actions" },
-          h("button", { type: "button", class: "btn btn-outline", "aria-label": `${t().lang}: ${state.lang === "en" ? "العربية" : "English"}`,
-            onclick: () => { state.lang = state.lang === "en" ? "ar" : "en"; sessionStorage.setItem("ghaf-staff-lang", state.lang); render(); } },
-            state.lang === "en" ? "العربية" : "English"),
-          signedIn ? h("button", { type: "button", class: "btn btn-outline", onclick: async () => { await DB.signOut(); state.results = state.tickets = null; render(); } }, t().signOut) : null)),
-      h("div", { class: "horizon" }));
+  async function loadTickets() {
+    try { state.tickets = await DB.tickets(); state.err.tickets = false; }
+    catch (e) { if (e.status === 401) return location.replace("login.html?role=employee"); state.err.tickets = true; }
   }
 
-  // ---------- Sign in ----------
-  function renderLogin(message) {
-    const email = h("input", { id: "s-email", type: "email", autocomplete: "username", dir: "ltr", required: true });
-    const pw = h("input", { id: "s-pw", type: "password", autocomplete: "current-password", dir: "ltr", required: true });
-    const btn = h("button", { type: "submit", class: "btn btn-primary" }, t().signIn);
-    const alert = h("p", { class: "form-alert", role: "alert" }, message || "");
-    const form = h("form", { class: "staff-login card", onsubmit: async (e) => {
-      e.preventDefault();
-      alert.textContent = "";
-      btn.disabled = true; btn.textContent = t().signingIn;
-      try {
-        await DB.signIn(email.value.trim(), pw.value);
-        if (!(await DB.isOfficer())) { await DB.signOut(); return renderLogin(t().notOfficer); }
-        render();
-      } catch (err) {
-        alert.textContent = err.status === 400 || err.status === 401 ? t().badLogin : t().netFail;
-        btn.disabled = false; btn.textContent = t().signIn;
-        pw.value = ""; pw.focus();
+  // ---------- Results ----------
+  function resultsView() {
+    const a = I.appText[L()];
+    if (state.err.results) return h("p", { class: "err", role: "alert" }, d().loadError);
+    if (!state.results) return h("p", { class: "dim", role: "status" }, I.ui[L()].loading);
+    const rows = state.results.filter((r) => matchWho(r.who_decides, state.who));
+    if (!rows.length) return h("p", { class: "dim" }, a.empty);
+    const latest = (id) => state.decisions.find((x) => x.precheck_result_id === id);
+    const body = [];
+    for (const r of rows) {
+      const open = state.open.has(r.id);
+      body.push(h("tr", { class: "row" },
+        h("td", {}, r.business_name || "—"),
+        h("td", {}, G.countryName(r.country)),
+        h("td", {}, r.industry ? I.tr(I.industryAr, r.industry, L()) : "—"),
+        h("td", {}, r.account ? r.account.split(", ").map((x) => I.tr(I.accountAr, x, L())).join(L() === "ar" ? "، " : ", ") : "—"),
+        h("td", {}, h("span", { class: `st ${TONE[r.outcome] || "muted"}` }, I.tr(I.outcomeAr, r.outcome, L()))),
+        h("td", {}, whoLabel(r.who_decides), r.reason ? h("span", { class: "dim xs", style: "display:block" }, r.reason) : null),
+        h("td", { dir: "ltr", style: "white-space:nowrap" }, G.fmtDate(r.created_at)),
+        h("td", {}, h("button", { type: "button", id: `open-${r.id}`, class: "btn btn-ghost btn-sm", "aria-expanded": open ? "true" : "false",
+          onclick: () => {
+            if (open) state.open.delete(r.id);
+            else { state.open.add(r.id); DB.log("open_result", { result: r.id }, `Opened result: ${r.outcome}${r.who_decides ? ` – ${r.who_decides}` : ""}`).catch(() => {}); }
+            draw();
+          } }, open ? d().close : d().open))));
+      if (open) {
+        const dec = latest(r.id);
+        const msg = h("span", { role: "status", class: "small" });
+        const decide = async (choice, btn) => {
+          btn.disabled = true;
+          try { await DB.recordDecision(r.id, choice); state.decisions = await DB.decisions(); draw(); }
+          catch { msg.className = "fail-msg"; msg.textContent = d().actFail; btn.disabled = false; }
+        };
+        const accept = h("button", { type: "button", class: "btn btn-leaf btn-sm" }, d().accept);
+        const refuse = h("button", { type: "button", class: "btn btn-danger btn-sm" }, d().refuse);
+        accept.onclick = () => decide("Accept", accept);
+        refuse.onclick = () => decide("Refuse", refuse);
+        body.push(h("tr", { class: "detail fade-in" }, h("td", { colspan: "8" }, h("div", { style: "display:grid;gap:.55rem" },
+          h("p", {}, h("b", {}, `${d().reason}: `), r.reason || "—", " · ", h("b", {}, `${d().lang}: `), r.language),
+          h("p", {}, h("b", {}, `${d().last}: `), dec ? [dec.decision === "Accept" ? d().accept : d().refuse, " · ", h("span", { dir: "ltr" }, `${dec.decided_by_email} · ${G.fmtDate(dec.created_at)}`)] : d().none),
+          owner ? h("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:.5rem" }, h("b", { style: "color:var(--glow)" }, `${d().rec}:`), accept, refuse, msg) : null))));
       }
-    } },
-      h("h1", {}, t().title),
-      h("div", { class: "field" }, h("label", { for: "s-email" }, t().email), email),
-      h("div", { class: "field" }, h("label", { for: "s-pw" }, t().password), pw),
-      alert, btn,
-      h("a", { href: "check.html", class: "staff-link" }, t().back));
-    root.replaceChildren(header(false), h("main", { class: "wrap" }, form));
-    email.focus();
-  }
-
-  // ---------- Dashboard ----------
-  async function load() {
-    state.error = "";
-    try { [state.results, state.tickets] = await Promise.all([DB.results(), DB.tickets()]); }
-    catch (err) {
-      if (err.status === 401) { await DB.signOut(); return renderLogin(); }
-      state.error = t().loadFail;
     }
-    renderDash();
+    return h("div", { class: "card table-wrap" }, h("table", { class: "t" },
+      h("thead", {}, h("tr", {}, [a.business, a.country, a.industry, a.account, a.outcome, a.who, a.date, ""].map((x) => h("th", { scope: "col" }, x)))),
+      h("tbody", {}, body)));
   }
 
-  function renderDash() {
-    const tabBtn = (id, label) => h("button", { type: "button", role: "tab", class: "tab", "aria-selected": state.tab === id ? "true" : "false",
-      onclick: () => { state.tab = id; renderDash(); } }, label);
-    const whoSel = h("select", { onchange: (e) => { state.who = e.target.value; renderDash(); } },
-      h("option", { value: "" }, t().all), WHO.map((w) => h("option", { value: w.en, selected: state.who === w.en }, w[state.lang])));
-    const body = state.error ? h("p", { class: "form-alert", role: "alert" }, state.error)
-      : state.tab === "results" ? resultsTable() : ticketList();
-    root.replaceChildren(header(true),
-      h("main", { class: "wrap stack" },
-        h("div", {}, h("h1", {}, t().title), h("p", { class: "muted" }, `${t().signedInAs} `, h("span", { dir: "ltr" }, DB.currentEmail() || ""))),
-        h("div", { class: "tabs", role: "tablist" },
-          tabBtn("tickets", `${t().tickets} (${(state.tickets || []).filter((x) => x.status !== "Resolved").length})`),
-          tabBtn("results", t().results),
-          h("button", { type: "button", class: "btn btn-quiet", onclick: load }, t().refresh),
-          h("label", {}, t().who, whoSel)),
-        h("section", { "aria-live": "polite" }, body)));
-  }
-
-  function resultsTable() {
-    const rows = (state.results || []).filter((r) => matchWho(r.who_decides, state.who));
-    if (!rows.length) return h("p", { class: "empty" }, t().empty);
-    const tr = (map, v) => I.tr(map, v, state.lang);
-    return h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, [t().date, t().country, t().industry, t().account, t().outcome, t().who].map((x) => h("th", { scope: "col" }, x)))),
-      h("tbody", {}, rows.map((r) => {
-        const o = OUTCOME[r.outcome] || { tone: "", ar: r.outcome };
-        return h("tr", {},
-          h("td", { dir: "ltr" }, fmt(r.created_at)),
-          h("td", {}, countryName(r.country)),
-          h("td", {}, r.industry ? tr(I.industryAr, r.industry) : "—"),
-          h("td", {}, r.account ? r.account.split(", ").map((a) => tr(I.accountAr, a)).join(state.lang === "ar" ? "، " : ", ") : "—"),
-          h("td", {}, h("span", { class: `pill pill-${o.tone}` }, state.lang === "ar" ? o.ar : r.outcome)),
-          h("td", {}, r.who_decides || "—", r.reason ? h("span", { class: "muted small", style: "display:block" }, r.reason) : null));
-      }))));
-  }
-
-  function ticketList() {
+  // ---------- Tickets ----------
+  function ticketsView() {
+    const a = I.appText[L()];
+    if (state.err.tickets) return h("p", { class: "err", role: "alert" }, d().loadError);
+    if (!state.tickets) return h("p", { class: "dim", role: "status" }, I.ui[L()].loading);
     const rank = { Open: 0, "In progress": 1, Resolved: 2 };
-    const list = (state.tickets || []).filter((x) => matchWho(x.who_decides, state.who))
-      .sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || new Date(b.created_at) - new Date(a.created_at));
-    if (!list.length) return h("p", { class: "empty" }, t().empty);
-    return h("div", { class: "stack" }, list.map(ticketCard));
+    const list = state.tickets.filter((t) => matchWho(t.who_decides, state.who)).sort((x, y) => (rank[x.status] ?? 3) - (rank[y.status] ?? 3));
+    if (!list.length) return h("p", { class: "dim" }, a.empty);
+    return h("div", { class: "stack" }, list.map((t) => {
+      const msg = h("span", { role: "status" });
+      const flash = (ok) => { msg.className = ok ? "saved-msg" : "fail-msg"; msg.textContent = ok ? a.saved : d().actFail; if (ok) setTimeout(() => { msg.textContent = ""; }, 1500); };
+      const reply = h("textarea", { class: "in", id: `reply-${t.id}`, rows: "2", maxlength: "2000", "aria-label": `${a.reply} #${t.id}`, placeholder: a.reply });
+      reply.value = state.replyFill && state.replyFill.id === t.id ? state.replyFill.text : (t.reply || "");
+      const save = async (patch) => {
+        try { await DB.updateTicket(t.id, patch); Object.assign(t, patch); flash(true); }
+        catch (e) { if (e.status === 401) return location.replace("login.html?role=employee"); flash(false); }
+      };
+      return h("article", { class: "card tk" },
+        h("div", { class: "tk-head" },
+          h("b", { class: "k", dir: "ltr" }, `#${t.id}`),
+          h("span", { class: "dim small" }, `${a.customerCol}: `, t.user_id ? h("span", { dir: "ltr", class: "mono" }, t.user_id.slice(0, 8)) : d().visitor),
+          h("span", { class: "dim small", dir: "ltr" }, G.fmtDate(t.created_at)),
+          h("label", { class: "end" }, a.status, h("select", { class: "in", onchange: (e) => save({ status: e.target.value }) },
+            ["Open", "In progress", "Resolved"].map((s) => h("option", { value: s, selected: t.status === s }, I.tr(I.statusAr, s, L())))))),
+        h("p", {}, h("b", { class: "k" }, `${d().name}: `), t.customer_name || "—", " · ", h("b", { class: "k" }, `${d().email}: `), h("span", { dir: "ltr" }, t.customer_email || "—")),
+        h("p", {}, h("b", { class: "k" }, `${a.question}: `), t.question),
+        h("p", {}, h("b", { class: "k" }, `${a.why}: `), t.handover_reason || "—"),
+        h("p", {}, h("b", { class: "k" }, `${a.who}: `), whoLabel(t.who_decides)),
+        t.app_answer ? h("p", { class: "dim" }, h("b", { class: "k" }, `${a.appAnswer}: `), t.app_answer, " ", t.app_source ? h("span", { dir: "ltr" }, `(${t.app_source})`) : null) : null,
+        reply,
+        h("div", { style: "display:flex;align-items:center;gap:.6rem" }, h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => save({ reply: reply.value.trim() || null }) }, a.saveReply), msg));
+    }));
   }
 
-  function ticketCard(x) {
-    const msg = h("span", { role: "status", class: "small" });
-    const flash = (ok) => { msg.textContent = ok ? t().saved : t().saveFail; msg.style.color = ok ? "var(--pass)" : "var(--error)"; setTimeout(() => (msg.textContent = ""), 2000); };
-    const save = async (patch) => {
-      try { await DB.updateTicket(x.id, patch); Object.assign(x, patch); flash(true); }
-      catch (err) { if (err.status === 401) { await DB.signOut(); return renderLogin(); } flash(false); }
-    };
-    const replyIn = h("textarea", { rows: "2", maxlength: "2000", "aria-label": `${t().reply} #${x.id}` });
-    replyIn.value = x.reply || "";
-    const row = (label, value, ltr) => h("p", {}, h("b", {}, `${label}: `), h("span", ltr ? { dir: "ltr" } : {}, value || "—"));
-    return h("article", { class: "ticket" },
-      h("div", { class: "ticket-head" },
-        h("b", { dir: "ltr" }, `#${x.id}`),
-        h("span", { class: "muted", dir: "ltr" }, fmt(x.created_at)),
-        h("span", { class: "pill" }, x.language === "ar" ? "العربية" : "English"),
-        h("label", {}, t().status,
-          h("select", { onchange: (e) => save({ status: e.target.value }) },
-            Object.keys(STATUS).map((s) => h("option", { value: s, selected: x.status === s }, state.lang === "ar" ? STATUS[s] : s))))),
-      row(t().name, x.customer_name),
-      row(t().mail, x.customer_email, true),
-      row(t().question, x.question),
-      row(t().who, x.who_decides),
-      row(t().why, x.handover_reason),
-      x.app_answer ? row(t().appAnswer, x.app_answer) : null,
-      x.app_source ? row(t().source, x.app_source, true) : null,
-      draftBox(x, replyIn),
-      replyIn,
-      h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-primary btn-small", onclick: () => save({ reply: replyIn.value.trim() || null }) }, t().saveReply), msg));
-  }
-
-  // AI document-request draft. The server picks the matching document_rules rows, Gemini words them, and strict
-  // checks throw the wording away if it adds documents, numbers, prices or promises. Staff decide whether to use it.
-  function draftBox(x, replyIn) {
-    const ask = h("input", { type: "text", maxlength: "500", "aria-label": `${t().draftAsk} #${x.id}`, placeholder: t().draftAsk });
-    const out = h("div", { class: "draft-out", "aria-live": "polite" });
-    const btn = h("button", { type: "submit", class: "btn btn-outline btn-small" }, t().draftBtn);
-    const form = h("form", { class: "draft-form", onsubmit: async (e) => {
+  // ---------- AI document-request draft ----------
+  const ds = { pick: "", lang: "auto", request: "", busy: false, out: null, error: "" };
+  function draftCard() {
+    const t = I.draftText[L()];
+    const pick = h("select", { id: "draft-pick", class: "in", onchange: (e) => { ds.pick = e.target.value; } },
+      h("option", { value: "" }, t.none),
+      h("optgroup", { label: t.ticketGroup }, (state.tickets || []).map((x) => h("option", { value: `t:${x.id}`, selected: ds.pick === `t:${x.id}` }, `#${x.id} · ${x.question.slice(0, 60)}`))),
+      h("optgroup", { label: t.resultGroup }, (state.results || []).map((x) => h("option", { value: `r:${x.id}`, selected: ds.pick === `r:${x.id}` }, `${x.id.slice(0, 8)} · ${x.business_name || "—"}`))));
+    const langSel = h("select", { id: "draft-lang", class: "in", onchange: (e) => { ds.lang = e.target.value; } },
+      [["auto", t.auto], ["en", t.en], ["ar", t.ar]].map(([v, l]) => h("option", { value: v, selected: ds.lang === v }, l)));
+    const count = h("p", { class: "hint", id: "draft-count", dir: "ltr", style: "text-align:end" }, `${ds.request.length}/500`);
+    const req = h("textarea", { id: "draft-req", class: "in", rows: "2", maxlength: "500", placeholder: t.placeholder, "aria-describedby": "draft-count",
+      oninput: (e) => { ds.request = e.target.value; count.textContent = `${e.target.value.length}/500`; } });
+    req.value = ds.request;
+    const submit = h("button", { type: "submit", class: "btn btn-primary btn-sm", disabled: ds.busy, "aria-busy": ds.busy ? "true" : null },
+      ds.busy ? [h("span", { class: "spin", "aria-hidden": "true" }), t.drafting] : t.draft);
+    const form = h("form", { class: "draft-grid", style: "margin-top:1rem", onsubmit: async (e) => {
       e.preventDefault();
-      if (!ask.value.trim()) { ask.focus(); return; }
-      btn.disabled = true; btn.textContent = t().drafting; out.replaceChildren();
+      ds.error = "";
+      if (!ds.request.trim()) { ds.error = t.empty; draw(); document.getElementById("draft-req")?.focus(); return; }
+      ds.busy = true; ds.out = null; draw();
+      const [kind, id] = ds.pick ? [ds.pick.slice(0, 1), ds.pick.slice(2)] : [null, null];
       try {
-        const r = await DB.draft(ask.value.trim(), x.id, "auto");
-        const text = h("p", { class: "draft-text", dir: r.lang === "ar" ? "rtl" : "ltr" }, r.text);
-        out.replaceChildren(text,
-          h("p", { class: "muted small" }, r.ai ? t().draftNote : t().draftPlain),
-          r.sources && r.sources.length ? h("p", { class: "muted small", dir: "ltr" }, r.sources.join(" · ")) : null,
-          h("button", { type: "button", class: "btn btn-quiet btn-small", onclick: () => { replyIn.value = r.text; replyIn.focus(); } }, t().draftUse));
+        ds.out = await DB.draft({ request: ds.request.trim(), ticketId: kind === "t" ? Number(id) : null, resultId: kind === "r" ? id : null, lang: ds.lang, pageLang: L() });
+        ds.out.ticketId = kind === "t" ? Number(id) : null;
       } catch (err) {
-        if (err.status === 401) { await DB.signOut(); return renderLogin(); }
-        out.replaceChildren(h("p", { class: "form-alert", role: "alert" }, err.status === 503 || err.status === 429 ? t().draftBusy : t().draftFail));
-      } finally { btn.disabled = false; btn.textContent = t().draftBtn; }
-    } }, ask, btn);
-    return h("details", { class: "draft" }, h("summary", {}, t().draftTitle), form, out);
+        if (err.status === 401) return location.replace("login.html?role=employee");
+        ds.error = err.status === 403 ? t.notStaff : err.status === 404 ? t.notFound : err.status === 503 || err.status === 429 ? t.busy : t.failed;
+      }
+      ds.busy = false; draw();
+    } },
+      h("div", { class: "field" }, h("label", { for: "draft-pick" }, t.pick), pick),
+      h("div", { class: "field" }, h("label", { for: "draft-lang" }, t.language), langSel),
+      h("div", { class: "field full" }, h("label", { for: "draft-req" }, t.request), req, count),
+      h("div", { class: "full", style: "display:flex;flex-wrap:wrap;align-items:center;gap:.6rem" }, submit, ds.error ? h("p", { class: "err", role: "alert" }, ds.error) : null));
+    let out = null;
+    if (ds.out) {
+      const o = ds.out;
+      const text = h("textarea", { class: "in", id: "draft-text", rows: "8", dir: o.lang === "ar" ? "rtl" : "ltr" });
+      text.value = o.text;
+      const copyMsg = h("span", { role: "status" });
+      out = h("div", { class: "draft-out fade-in" },
+        h("label", { for: "draft-text", style: "font-weight:600;font-size:.88rem" }, t.result), text,
+        h("p", { class: "hint" }, o.ai ? t.aiNote : t.safeNote),
+        h("p", { class: "small" }, h("b", {}, `${t.source} `), o.sources && o.sources.length ? o.sources.map((s) => h("code", { class: "src-chip", dir: "ltr" }, s)) : "—"),
+        h("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:.5rem" },
+          h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: async () => {
+            try { await navigator.clipboard.writeText(text.value); copyMsg.className = "saved-msg"; copyMsg.textContent = t.copied; setTimeout(() => { copyMsg.textContent = ""; }, 1500); }
+            catch { copyMsg.className = "fail-msg"; copyMsg.textContent = t.copyFail; }
+          } }, t.copy),
+          h("button", { type: "button", class: "btn btn-ghost btn-sm", disabled: !o.ticketId, onclick: () => {
+            state.tab = "tickets"; state.who = ""; state.replyFill = { id: o.ticketId, text: text.value }; draw();
+            const box = document.getElementById(`reply-${o.ticketId}`);
+            if (box) { box.scrollIntoView({ behavior: G.reduced() ? "auto" : "smooth", block: "center" }); box.focus(); }
+            state.replyFill = null;
+          } }, t.use), copyMsg),
+        h("p", { class: "hint" }, o.ticketId ? t.useHint : t.needTicket));
+    }
+    return h("section", { class: "card pad", "aria-labelledby": "draft-title" },
+      h("div", { style: "display:flex;gap:.8rem;align-items:flex-start" }, h("span", { class: "tile" }, icon("spark")),
+        h("div", { style: "display:grid;gap:.25rem" }, h("h2", { id: "draft-title", class: "h2" }, t.title), h("p", { class: "dim small" }, t.intro))),
+      form, out);
   }
 
-  async function render() {
-    if (await DB.session()) {
-      try {
-        if (await DB.isOfficer()) { root.replaceChildren(header(true)); return load(); }
-      } catch { /* fall through to sign-in */ }
-      await DB.signOut();
-    }
-    renderLogin();
+  // ---------- Admin: chat matching ----------
+  const C = window.GhafChat, items = C.buildIndex(data);
+  const as = { q: "", out: null };
+  function adminPanel() {
+    const input = h("input", { class: "in", id: "admin-q", maxlength: "500", "aria-label": d().query, value: as.q, oninput: (e) => { as.q = e.target.value; } });
+    const r = as.out;
+    return h("aside", { class: "card pad", style: "border-color:var(--gold);display:grid;gap:.7rem;align-content:start" },
+      h("h2", { class: "h2" }, d().query),
+      h("form", { style: "display:flex;gap:.5rem", onsubmit: (e) => { e.preventDefault(); if (as.q.trim()) { as.out = C.answer(as.q.trim(), items, /[؀-ۿ]/.test(as.q) ? "ar" : L()); draw(); } } },
+        input, h("button", { type: "submit", class: "btn btn-primary btn-sm" }, d().ask)),
+      r ? h("div", { class: "fade-in", style: "display:grid;gap:.5rem" }, h("p", { class: "small", style: "white-space:pre-line" }, r.text),
+        h("pre", { class: "mono xs", dir: "ltr", style: "white-space:pre-wrap;margin:0;padding:.6rem;border-radius:8px;background:var(--panel-2)" },
+          `query: ${as.q}\ntable rows matched: ${(r.names || []).join(", ") || "none"}\nhand-over: ${r.handover ? `${r.handover.who} (${r.handover.source})` : "none"}\nsuggestions: ${(r.suggestions || []).map((s) => s.label).join(", ") || "none"}`)) : null);
   }
-  render();
+
+  // ---------- Page ----------
+  function draw() {
+    const a = I.appText[L()], p = I.page[L()];
+    const focusId = document.activeElement && document.activeElement.id;
+    const tab = (id, label) => h("button", { type: "button", role: "tab", id: `tab-${id}`, class: "tab", "aria-selected": state.tab === id ? "true" : "false", onclick: () => { state.tab = id; draw(); } }, label);
+    const whoSel = h("select", { class: "in", id: "who-sel", onchange: (e) => {
+      state.who = e.target.value;
+      DB.log("filter", { who_decides: state.who || "All", tab: state.tab }, `Filter: ${state.who || "All"}`).catch(() => {});
+      draw();
+    } }, h("option", { value: "" }, d().all), WHO.map((w) => h("option", { value: w.en, selected: state.who === w.en }, w[L()])));
+    const content = h("section", { "aria-live": "polite" }, state.tab === "results" ? resultsView() : ticketsView());
+    document.getElementById("main").replaceChildren(h("div", { class: "page", style: "gap:1rem" },
+      h("h1", { class: "visually-hidden" }, p.staffTag),
+      h("div", { class: "phone-only" }, h("span", { class: "role-tag" }, owner ? p.ownerTag : p.staffTag), owner ? h("a", { class: "link", href: "activity.html" }, p.activity) : null),
+      h("div", { class: "toolbar" }, h("div", { role: "tablist", style: "display:flex;gap:.5rem" }, tab("results", a.results), tab("tickets", a.tickets)),
+        h("label", {}, d().whoLabel, whoSel),
+        h("label", { class: "end" }, h("input", { type: "checkbox", id: "admin-box", checked: state.admin, style: "accent-color:var(--leaf);width:18px;height:18px",
+          onchange: (e) => { state.admin = e.target.checked; draw(); } }), a.admin)),
+      draftCard(),
+      state.admin ? h("div", { class: "admin-grid" }, content, adminPanel()) : content));
+    if (focusId) document.getElementById(focusId)?.focus();
+  }
+  draw();
+  G.onLang(draw);
+  await Promise.all([loadResults(), loadTickets()]);
+  draw();
 })();
