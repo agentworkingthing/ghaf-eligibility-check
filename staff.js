@@ -21,14 +21,14 @@
       whoLabel: "Who decides", all: "All", visitor: "Visitor", name: "Name", email: "Email", loadError: "Could not load the data. Please reload the page.",
       actFail: "That did not work. Please try again.", query: "Admin chat test", ask: "Ask",
       aiTitle: "AI assistant (Gemini)", aiOn: "On", aiOff: "Off", turnOff: "Switch the AI off", turnOn: "Switch the AI on",
-      aiHelpOn: "Gemini words chat answers and drafts document requests. Every fact still comes from the rule tables.",
+      aiHelpOn: "Gemini words chat answers and drafts replies to applicants. Every fact still comes from the rule tables and the staff request.",
       aiHelpOff: "The AI is off. The chat answers from the rule tables only, and AI drafts are paused.",
       aiOwnerOnly: "Only a decision owner can switch the AI on or off.", changedBy: "Last changed by" },
     ar: { rec: "تسجيل قرار الامتثال", accept: "قبول", refuse: "رفض", open: "فتح", close: "إغلاق", last: "القرار", none: "لم يُسجَّل قرار", reason: "السبب", lang: "اللغة",
       whoLabel: "من يقرر", all: "الكل", visitor: "زائر", name: "الاسم", email: "البريد الإلكتروني", loadError: "تعذّر تحميل البيانات. يُرجى إعادة تحميل الصفحة.",
       actFail: "لم تنجح العملية. يُرجى المحاولة مرة أخرى.", query: "اختبار المحادثة للمسؤول", ask: "سؤال",
       aiTitle: "مساعد الذكاء الاصطناعي (Gemini)", aiOn: "يعمل", aiOff: "متوقف", turnOff: "إيقاف الذكاء الاصطناعي", turnOn: "تشغيل الذكاء الاصطناعي",
-      aiHelpOn: "يصوغ Gemini إجابات المحادثة ويكتب مسودات طلب المستندات. تأتي كل معلومة من جداول القواعد.",
+      aiHelpOn: "يصوغ Gemini إجابات المحادثة ويكتب مسودات الردود على مقدمي الطلبات. تأتي كل معلومة من جداول القواعد وطلب الموظف.",
       aiHelpOff: "الذكاء الاصطناعي متوقف. تجيب المحادثة من جداول القواعد فقط، وتتوقف مسودات الذكاء الاصطناعي.",
       aiOwnerOnly: "يستطيع صاحب القرار فقط تشغيل الذكاء الاصطناعي أو إيقافه.", changedBy: "آخر تغيير بواسطة" },
   };
@@ -206,7 +206,7 @@
       const copyMsg = h("span", { role: "status" });
       out = h("div", { class: "draft-out fade-in" },
         h("label", { for: "draft-text", style: "font-weight:600;font-size:.88rem" }, t.result), text,
-        h("p", { class: "hint" }, o.ai ? t.aiNote : t.safeNote),
+        h("p", { class: "hint" }, o.kind === "reply" ? (o.ai ? t.replyAiNote : t.replyPlainNote) : o.ai ? t.aiNote : t.safeNote),
         h("p", { class: "small" }, h("b", {}, `${t.source} `), o.sources && o.sources.length ? o.sources.map((s) => h("code", { class: "src-chip", dir: "ltr" }, s)) : "—"),
         h("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:.5rem" },
           h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: async () => {
