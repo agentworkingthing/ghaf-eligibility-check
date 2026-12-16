@@ -285,8 +285,10 @@ dialog.dlg::backdrop { background: rgb(5 11 9 / .7); backdrop-filter: blur(3px);
 .chat-win { width: min(24rem, calc(100vw - 2rem)); height: min(34rem, calc(100dvh - 6rem)); display: flex; flex-direction: column; overflow: hidden; background: var(--night-2); border: 1px solid var(--line-2); border-radius: var(--r-card); box-shadow: 0 30px 80px rgb(0 0 0 / .55); }
 .chat-top { display: flex; align-items: center; gap: .6rem; padding: .6rem .6rem .6rem .8rem; border-bottom: 1px solid var(--line); }
 .chat-top .tile { width: 32px; height: 32px; }
-.chat-top b { font-size: .92rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-top .tag { font-size: .66rem; font-weight: 650; padding: .1rem .5rem; border-radius: var(--r-pill); background: var(--panel-2); color: var(--dim); white-space: nowrap; }
+/* The name never shrinks; on a narrow phone the label wraps to two lines instead (it must stay whole: "can make mistakes"). */
+.chat-top b { font-size: .92rem; flex: none; white-space: nowrap; }
+.chat-top .tag { font-size: .66rem; font-weight: 650; padding: .1rem .5rem; border-radius: .7rem; background: var(--panel-2); color: var(--dim); min-width: 0; line-height: 1.35; }
+.chat-top .x-btn { margin-inline-start: auto; flex: none; }
 .chat-log { flex: 1; overflow-y: auto; padding: .8rem; display: flex; flex-direction: column; gap: .6rem; font-size: .9rem; }
 .msg { max-width: 90%; padding: .55rem .8rem; border-radius: 18px; overflow-wrap: anywhere; }
 .msg p + p { margin-top: .5rem; }
