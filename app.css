@@ -408,17 +408,19 @@ dialog.dlg[open]::backdrop { animation: fade 220ms ease; }
 
 /* Customer pages (body.motion): the entrance cascade, the breathing light, the drawn horizon. */
 .motion .ambient { animation: breathe 7s ease-in-out infinite alternate; transform-origin: 50% 0; }
-.motion .horizon { transform-origin: center; animation: draw 900ms var(--ease-in-out) 120ms both; }
+.motion .horizon { transform-origin: center; }
+.motion .horizon.enter { animation: draw 900ms var(--ease-in-out) 120ms both; }
 .motion .rise { animation: rise 600ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
 .motion .result-panel { animation: rise 320ms var(--ease-out) both; }
 .motion .result-panel .status { animation: pop 260ms var(--ease-out) 80ms both; }
 .motion .tracker li { animation: rise 320ms var(--ease-out) both; }
 .motion .tracker li:nth-child(2) { animation-delay: 60ms; } .motion .tracker li:nth-child(3) { animation-delay: 110ms; } .motion .tracker li:nth-child(4) { animation-delay: 150ms; }
-.chat-win { transform-origin: bottom right; animation: pop 200ms var(--ease-out) both; }
+.chat-win { transform-origin: bottom right; }
+.chat-win.enter { animation: pop 200ms var(--ease-out) both; }
 [dir="rtl"] .chat-win { transform-origin: bottom left; }
-.chat-hint { animation: rise 300ms var(--ease-out) 900ms both; }
+.chat-hint.enter { animation: rise 300ms var(--ease-out) 900ms both; }
 .msg.new { animation: rise 220ms var(--ease-out) both; }
-.chat-badge { animation: pop 300ms var(--ease-out) 1200ms both; }
+.chat-badge.enter { animation: pop 300ms var(--ease-out) 1200ms both; }
 
 @media (prefers-reduced-motion: reduce) {
   @keyframes rise { from { opacity: 0; } }

@@ -69,6 +69,7 @@ window.Ghaf = (function () {
   const reduced = () => (window.GhafTheme ? window.GhafTheme.reduced() : window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   // ---------- Header ----------
+  let horizonDrawn = false;
   // actions(l) returns the page-specific buttons; it is called again when the language changes.
   function header({ actions = () => [], roleTag = null } = {}) {
     const host = document.getElementById("header");
@@ -82,7 +83,8 @@ window.Ghaf = (function () {
         h("div", { class: "row" },
           h("a", { class: "brand", href: "./", "aria-label": p.homeLink, dir: "ltr" }, h("span", { html: ICON.logo, style: "display:contents" }), h("span", { class: "brand-word" }, h("b", {}, "ghaf"), " bank")),
           h("div", { class: "head-end" }, roleTag ? h("span", { class: "role-tag" }, roleTag(lang)) : null, window.GhafTheme ? h("span", { class: "toggles" }, window.GhafTheme.button(lang), window.GhafTheme.motionButton(lang)) : null, seg, one, actions(lang))),
-        h("div", { class: "horizon" })));
+        h("div", { class: `horizon${horizonDrawn ? "" : " enter"}` })));
+      horizonDrawn = true; // the line draws in once per page, not again on a language switch
     }
     draw();
     langListeners.push(draw);
@@ -186,6 +188,10 @@ window.Ghaf = (function () {
   function drawChat() {
     const dock = document.getElementById("chat");
     if (!dock) return;
+    // Entrance animations play only when a part first appears, never on a redraw (new message, AI wording, language).
+    const showHint = !chat.open && chat.hint;
+    const enterWin = chat.open && !chat.wasOpen, enterHint = showHint && !chat.hintDrawn;
+    chat.wasOpen = chat.open; chat.hintDrawn = showHint;
     const p = I.page[lang], u = I.ui[lang];
     if (!chat.msgs) chat.msgs = [{ from: "bot", text: I.CHAT_OPENING, intro: true }];
     const seen = chat.seen; chat.seen = chat.msgs.length;
@@ -222,7 +228,7 @@ window.Ghaf = (function () {
       const r = m.reply;
       return h("div", { class: `msg msg-${m.from}${i >= seen && i > 0 ? " new" : ""}` },
         m.text.split(/\n\s*\n/).map((para) => h("p", { dir: "auto" }, para)),
-        m.wording ? h("p", { class: "ai-tag ai-working" }, u.aiWorking) : m.ai ? h("p", { class: "ai-tag" }, u.aiTag) : null,
+        m.wording ? h("p", { class: "ai-tag ai-working", style: `animation-delay:-${Math.round(performance.now() % 2400)}ms` }, u.aiWorking) : m.ai ? h("p", { class: "ai-tag" }, u.aiTag) : null,
         r && r.handover ? h("div", { class: "hand" },
           h("span", { class: "st person" }, h("span", { class: "visually-hidden" }, `${p.handTo} `), `${lang === "ar" ? "← " : "→ "}${r.handover.who}`),
           h("button", { type: "button", class: "link", onclick: () => openTalk({ answer: r.text, source: r.handover.source || "", why: r.handover.why || "", who: r.handover.who || "" }) }, u.talk)) : null,
@@ -237,7 +243,7 @@ window.Ghaf = (function () {
     if (chat.msgs.length === 1) msgEls.push(h("div", { class: "mini-row" }, p.chips.map((c) => h("button", { type: "button", class: "mini", onclick: () => ask(c) }, c))));
     const log = h("div", { class: "chat-log", role: "log", "aria-live": "polite" }, msgEls);
     const input = h("input", { id: "chat-q", class: "in", type: "text", maxlength: "500", autocomplete: "off", "aria-label": p.question, placeholder: p.placeholder });
-    const win = chat.open ? h("section", { class: "chat-win", role: "dialog", "aria-label": p.assistant, dir: lang === "ar" ? "rtl" : "ltr" },
+    const win = chat.open ? h("section", { class: `chat-win${enterWin ? " enter" : ""}`, role: "dialog", "aria-label": p.assistant, dir: lang === "ar" ? "rtl" : "ltr" },
       h("div", { class: "chat-top" }, h("span", { class: "tile", html: ICON.tree }), h("b", {}, p.assistant), h("span", { class: "tag" }, p.aiShort),
         h("button", { type: "button", class: "x-btn", "aria-label": p.close, onclick: () => { chat.open = false; drawChat(); document.querySelector(".chat-fab")?.focus(); } }, "×")),
       log,
@@ -246,12 +252,12 @@ window.Ghaf = (function () {
       h("div", { class: "chat-foot" }, h("span", {}, p.noPersonal),
         h("span", {}, h("button", { type: "button", class: "link", onclick: () => { chat.msgs = null; chat.seen = 0; drawChat(); focusInput(); } }, p.clear), " · ",
           h("button", { type: "button", class: "link", onclick: () => openTalk(null) }, u.talk)))) : null;
-    const hint = !chat.open && chat.hint ? h("div", { class: "chat-hint" },
+    const hint = showHint ? h("div", { class: `chat-hint${enterHint ? " enter" : ""}` },
       h("button", { type: "button", class: "open", onclick: () => { chat.open = true; chat.hint = false; drawChat(); focusInput(); } }, p.openChat),
       h("button", { type: "button", class: "x-btn", "aria-label": p.close, onclick: () => { chat.hint = false; drawChat(); } }, "×")) : null;
     const fab = h("button", { type: "button", class: "chat-fab", "aria-label": p.openChat, "aria-expanded": chat.open ? "true" : "false",
       onclick: () => { chat.open = !chat.open; chat.hint = false; drawChat(); if (chat.open) focusInput(); } },
-      h("span", { html: ICON.msg, style: "display:contents" }), !chat.open && chat.hint ? h("span", { class: "chat-badge", "aria-hidden": "true" }, "1") : null);
+      h("span", { html: ICON.msg, style: "display:contents" }), showHint ? h("span", { class: `chat-badge${enterHint ? " enter" : ""}`, "aria-hidden": "true" }, "1") : null);
     // Keep what is being typed (and the cursor) across a redraw, e.g. when the AI wording arrives.
     const old = document.getElementById("chat-q");
     const typed = old ? old.value : "", hadFocus = old && document.activeElement === old;
