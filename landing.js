@@ -107,10 +107,11 @@
   const logoSvg = (shape) => `<svg viewBox="0 0 36 32" aria-hidden="true">${SHAPES[shape]}</svg>`;
   function renderClients() {
     const track = $("#logo-track");
-    if (track) track.innerHTML = [...CLIENTS, ...CLIENTS].map((c) => `<span class="client-logo">${logoSvg(c.shape)}<span>${c[lang]}</span></span>`).join("");
+    const items = [...CLIENTS, ...CLIENTS].map((c) => `<span class="client-logo">${logoSvg(c.shape)}<span>${c[lang]}</span></span>`);
+    track.innerHTML = items.join("");
     $("#quotes").innerHTML = QUOTES.map((q) => {
       const c = CLIENTS[q.c];
-      return `<blockquote class="quote reveal in"><p>${q[lang]}</p><footer>${logoSvg(c.shape)}<span>${q.who[lang]}, ${c[lang]}<br><small>${lang === "ar" ? "اقتباس توضيحي" : "Illustrative quote"}</small></span></footer></blockquote>`;
+      return `<blockquote class="quote reveal in"><div class="stars" aria-label="5/5">★★★★★</div><p>${q[lang]}</p><footer>${logoSvg(c.shape)}<span>${q.who[lang]}, ${c[lang]}<br><small>${lang === "ar" ? "اقتباس توضيحي" : "Illustrative quote"}</small></span></footer></blockquote>`;
     }).join("");
   }
 
@@ -154,7 +155,6 @@
   // ---------------- Floating dust (hero) ----------------
   (function dust() {
     const cv = $("#dust");
-    if (!cv) return; // the hero has no dust layer
     const ctx = cv.getContext("2d");
     let w, h, dpr, pts;
     const resize = () => {
