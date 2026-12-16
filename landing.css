@@ -116,9 +116,13 @@ section { position: relative; }
 @keyframes float { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-18px) rotate(4deg); } }
 .hero-inner { max-width: 62rem; }
 .eyebrow { font-size: .85rem; color: var(--dim); margin: 0 0 1.2rem; letter-spacing: .02em; }
-.hero-title { font-size: clamp(2.4rem, 7vw, 5.6rem); line-height: 1.02; letter-spacing: -.035em; font-weight: 600; margin: 0; }
-.hero-title .line { display: block; overflow: hidden; padding-bottom: .06em; }
-.hero-title .word { display: inline-block; transform: translateY(105%); animation: lineUp 900ms var(--ease-out) forwards; }
+.hero-title { font-size: clamp(2.4rem, 7vw, 5.6rem); line-height: 1.02; letter-spacing: -.035em; font-weight: 600; margin: 0;
+  display: flex; flex-direction: column; } /* a column, so the lines' negative margins add up instead of merging */
+/* Each line hides its word until it slides up. The box is grown by the glow's size on every side (and by the letter tails
+   at the bottom) and pulled back with negative margins, so the layout is unchanged but nothing is cut: not the tails of
+   y, g, p, and not the green glow. The word starts below that larger box. */
+.hero-title .line { display: block; overflow: hidden; padding: 30px 36px calc(30px + .24em); margin: -30px -36px calc(-30px - .18em); }
+.hero-title .word { display: inline-block; transform: translateY(calc(105% + 30px + .24em)); animation: lineUp 900ms var(--ease-out) forwards; }
 .hero-title .line:nth-child(2) .word { animation-delay: 110ms; }
 .hero-title .line:nth-child(3) .word { animation-delay: 220ms; }
 @keyframes lineUp { to { transform: translateY(0); } }
