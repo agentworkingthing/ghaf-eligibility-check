@@ -54,6 +54,14 @@ for (const bt of ["Licensed payment or financial firm", "Investment fund or asse
   check(`"${bt}" + software -> licence or fund documents listed`, /licen[cs]e|regulat|fund/i.test(docs.replace(/Trade license/g, "")), docs.slice(0, 300));
 }
 
+// A trade licence (no issue-date limit in the table) dated after today is still caught.
+{
+  const r = run(form({ issue: "2027-01-10", expiry: "2028-06-01" }));
+  check("trade licence issued in the future is not a pass", r.outcome !== "continue" && /after today/.test(JSON.stringify(r)), r.outcome);
+  const ok = run(form({ issue: "2026-06-15", expiry: "2027-12-14" }));
+  check("trade licence issued in the past still passes", ok.outcome === "continue", ok.outcome);
+}
+
 // ---------- 3. Chat: payments questions get the payments answer ----------
 const ask = (q, lang = "en") => C.answer(q, ITEMS, lang).text || "";
 const CHAT = [

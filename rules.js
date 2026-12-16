@@ -324,6 +324,15 @@
               `الانتهاء ${fmt(exp)}: بعد ${days} يومًا من اليوم؛ المطلوب ${need === 0 ? "ألا يكون منتهيًا" : `${need} يومًا أو أكثر`}.`));
           }
         }
+        // Any document: an issue date after today cannot be right, even when the table sets no issue-date limit.
+        if (doc.issued_within_months == null && form.issue) {
+          const iss = parseDate(form.issue);
+          if (iss && iss.getTime() > now) {
+            docShort = docShort || L(lang, "future date", "تاريخ مستقبلي");
+            docIssues.push(L(lang, `Issued ${fmt(iss)}: that is after today. A document cannot be issued after the day it is sent.`,
+              `صدر في ${fmt(iss)}: وهذا بعد اليوم. لا يمكن أن يصدر المستند بعد يوم إرساله.`));
+          }
+        }
         if (doc.issued_within_months != null) {
           const iss = parseDate(form.issue);
           if (!iss) {

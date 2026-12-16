@@ -208,7 +208,8 @@
       btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = I.ui[L()].check;
       drawResult();
       // The server re-runs the check and stores the result (errors are only logged).
-      DB.saveResult(state.form, state.businessName, L()).catch((e) => console.warn("result not saved", e));
+      // An empty form (no country chosen) is not saved: there is nothing for staff to review.
+      if (state.form.incorporation) DB.saveResult(state.form, state.businessName, L()).catch((e) => console.warn("result not saved", e));
       if (window.matchMedia("(max-width: 61.25rem)").matches) {
         const res = document.getElementById("result");
         res.scrollIntoView({ behavior: G.reduced() ? "auto" : "smooth", block: "start" });
