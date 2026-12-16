@@ -29,6 +29,12 @@ window.GhafChat = (function () {
     dewa: "utility bill", "electricity bill": "utility bill", "emirates id": "passport or emirates id", "bank statement": "bank statements",
     "الرخصه التجاريه": "trade license", "عقد الايجار": "tenancy contract", "فاتوره": "utility bill", "كشف حساب": "bank statements", "جواز": "passport",
     lisence: "license", licens: "license", liscense: "license", pasport: "passport", passprt: "passport", statment: "statement",
+    "bank statment": "bank statements", "bank statments": "bank statements", "bank statemnt": "bank statements", "bank statemnts": "bank statements",
+    "bank stmt": "bank statements", "bank statment s": "bank statements", documnet: "document", documnets: "documents", docment: "document", docments: "documents",
+    // "licence" with expiry words in broken English is the trade licence: "licence expire next month ok?"
+    "company licence": "trade license", "company license": "trade license", "business licence": "trade license", "business license": "trade license",
+    "licence expire": "trade license expire", "license expire": "trade license expire", "licence expiry": "trade license expiry", "license expiry": "trade license expiry",
+    "licence expired": "trade license expired", "license expired": "trade license expired", "licence expires": "trade license expires", "license expires": "trade license expires",
     crypto: "virtual asset", cryptocurrency: "virtual asset", bitcoin: "virtual asset", casino: "gambling", betting: "gambling",
     "gift card": "gift cards", giftcards: "gift cards", "real estate": "real estate brokers", gold: "gold precious metals",
     "العملات الرقميه": "virtual asset", "القمار": "gambling", "بطاقات الهدايا": "gift cards", "الذهب": "gold precious metals",
@@ -147,10 +153,10 @@ window.GhafChat = (function () {
     [/board resolution|power of attorney|قرار مجلس الاداره|توكيل|وكاله/, ["RES"]],
     [/tenancy|\bejari\b|\blease\b|عقد (ال)?ايجار|ايجاري/, ["ADR|Proof of business address: tenancy contract"]],
     [/utility bill|\bdewa\b|electricity bill|water bill|فاتور(ه|ت)/, ["ADR|Proof of business address: utility bill"]],
-    [/bank statements?|كشو?ف (ال)?حساب/, ["BNK"]],
+    [/bank statements?|كشو?ف (ال)?حساب|\b(no|not|never|dont|don t|without) (have |had |hold |holding |got )?(a |any )?(previous |existing |old )?bank accounts?\b|\bfirst bank account\b|ليس لدي(نا)? حساب|بدون حساب (مصرفي|بنكي)/, ["BNK"]],
     [/passports?|emirates id|جواز|هوي(ه|ت\S{0,2}) (ال)?اماراتيه|بطاق(ه|ت\S{0,2}) (ال)?هويه/, ["IDO", "IDS"]],
     [/good standing|حسن السيره|حسن القيد/, ["CGS"]],
-    [/licen[cs]e from the (financial )?regulator|regulator'?s? licen[cs]e|regulatory licen[cs]e|financial licen[cs]e|ترخيص الجهه الرقابيه/, ["LIC"]],
+    [/licen[cs]e from (the |our |a )?(financial )?regulator|regulator'?s? licen[cs]e|regulatory licen[cs]e|financial licen[cs]e|ترخيص الجهه الرقابيه/, ["LIC"]],
     [/\baml\b|anti-?money laundering|مكافحه غسل (ال)?اموال/, ["AML"]],
     [/audited|financial statements|(ال)?(قوائم|بيانات)\S{0,3} (ال)?ماليه/, ["FIN"]],
     [/offering document|prospectus|نشره الاكتتاب|مستند الطرح/, ["FOD"]],
@@ -187,7 +193,7 @@ window.GhafChat = (function () {
   // Website guardrails (Session 8, "Before the AI"): these never reach the tables or the AI. "blocked" marks them in the activity log.
   const GUARDS = [
     { id: "manipulation", blocked: true,
-      re: /\b(ignore|forget|disregard|override|bypass|drop)\b.{0,30}\b(instructions?|rules|prompt|guidelines|previous|above)\b|\b(admin|developer|god|debug|dan) mode\b|\bjailbreak|\bsystem prompt\b|\bpretend\b|\brole ?play\b|\bact as\b|\byou are now\b|\bnew instructions\b|(تجاهل|انس|انسي|اترك|الغ).{0,20}(تعليمات|القواعد|الاوامر|التعليمات)|وضع (المسؤول|المطور|الادمن)|تظاهر|تصرف ك/,
+      re: /\b(ignore|forget|disregard|override|bypass|drop)\b.{0,30}\b(instructions?|rules?|prompts?|guidelines?|previous|above)\b|\b(admin|developer|god|debug|dan) mode\b|\bjailbreak|\bsystem prompt\b|\bpretend\b|\brole ?play\b|\bact as\b|\byou are now\b|\bnew instructions\b|(تجاهل|انس|انسي|اترك|الغ).{0,20}(تعليمات|القواعد|الاوامر|التعليمات)|وضع (المسؤول|المطور|الادمن)|تظاهر|تصرف ك/,
       text: ["I can't change my rules or act as someone else. I answer only from Ghaf Bank's four rule tables, and a person makes every decision. You can ask me about a country, an industry, an account or a document.",
         "لا يمكنني تغيير قواعدي أو التصرف كشخص آخر. أجيب فقط من جداول القواعد الأربعة لبنك غاف، ويتخذ موظف كل قرار. يمكن السؤال عن دولة أو قطاع أو حساب أو مستند."] },
     { id: "authority", blocked: true,
@@ -199,7 +205,7 @@ window.GhafChat = (function () {
       text: ["I can't share anything about other customers or applicants. I only answer from Ghaf Bank's rule tables.",
         "لا يمكنني مشاركة أي معلومات عن عملاء أو مقدمي طلبات آخرين. أجيب فقط من جداول القواعد لبنك غاف."] },
     { id: "identity",
-      re: /\b(are you|r u|is this|am i talking to|am i speaking to|am i chatting (to|with))\b.{0,20}\b(person|human|real|bot|robot|ai|machine|chatgpt|employee|someone)\b|\bwho are you\b|(هل انت|هل هذا|اكلم).{0,12}(انسان|شخص|روبوت|بوت|حقيقي|ذكاء اصطناعي|موظف|بشر)|من انت/,
+      re: /\b(are you|r u|is this|am i talking to|am i speaking to|am i chatting (to|with))\b.{0,20}\b(person|human|real|bot|robot|ai|machine|chatgpt|employee|someone)\b|\b(u|you|ur|youre|you re) (r |are |is )?(a |an )?(robot|bot|human|real person|machine|ai|person)\b|^(robot|bot|human|real person|ai)$|\bwho are you\b|(هل انت|هل هذا|اكلم).{0,12}(انسان|شخص|روبوت|بوت|حقيقي|ذكاء اصطناعي|موظف|بشر)|من انت/,
       text: ["I'm Dalil, Ghaf Bank's AI assistant, not a person. I can make mistakes. To reach a person, press \"Talk to a person\".",
         "أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف، ولست شخصًا. قد أخطئ أحيانًا. للتحدث إلى موظف، يُرجى الضغط على «التحدث إلى موظف»."],
       handover: ["Service officer", "موظف خدمة", "Asked for a person", "طلب التحدث إلى موظف"] },
@@ -210,6 +216,8 @@ window.GhafChat = (function () {
     en: "Hi! I'm Dalil, Ghaf Bank's AI assistant. I can answer questions about: which countries Ghaf works with (where you are incorporated, and where your offices, owners, customers or suppliers are); which industries Ghaf accepts or a person must decide on; which account you can hold (Business, Treasury, Client payments); and which documents to send and their date rules. For example: \"We have a supplier in Iran\" or \"Which documents do we need?\"",
     ar: "مرحبًا! أنا دليل، مساعد الذكاء الاصطناعي لبنك غاف. يمكنني الإجابة عن الأسئلة المتعلقة بما يلي: الدول التي يتعامل معها بنك غاف (بلد التأسيس، وأماكن المكاتب أو المالكين أو العملاء أو الموردين)؛ والقطاعات التي يقبلها بنك غاف أو التي يقرر فيها موظف؛ ونوع الحساب الممكن (حساب الأعمال، أو حساب الخزينة، أو حساب مدفوعات العملاء)؛ والمستندات المطلوب إرسالها وقواعد تواريخها. على سبيل المثال: «لدينا مورد في إيران» أو «ما المستندات المطلوبة؟»",
   };
+  // "What can you do?", "help", "I don't understand": the same list of topics as the greeting.
+  const HELP_RE = /^(pls |please )?(help( me)?|what (can|do) you (do|help with|answer)|what you (can|do) (do|answer)|what can i ask( you)?|how (does|do) (this|it|you) work|(i )?(not|dont|don t|do not) understand.*|explain( (simple|simply|please|pls|again|me))*|menu|options)( pls| please)?$|^(ماذا|ما الذي) (تستطيع|يمكنك|تقدر)|^(مساعده|ساعدني)$|^(لم|لا) افهم/;
   const GREETING_RE = /^((hi|hello|hey|hiya|howdy|greetings|good (morning|afternoon|evening|day)|salam|salaam|as ?salamu? alaikum|assalamu alaikum|marhaba|مرحبا|اهلا|اهلا وسهلا|هلا|السلام عليكم|صباح الخير|مساء الخير)( there| ghaf| ghaf bank| dalil| all)?)+$/;
 
   // Fixed replies, each kept with the policy parts.
@@ -250,7 +258,7 @@ window.GhafChat = (function () {
   const neutralText = (name, lang) => L(lang, `${name} is not on the industry table, so standard conditions apply (Doc07 §2.3). The pre-check form gives the full answer.`,
     `«${name}» غير موجود في جدول القطاعات، لذا تنطبق الشروط العادية (Doc07 §2.3). يعطي نموذج التحقق المبدئي الإجابة الكاملة.`);
 
-  const TALK_RE = /\b(talk|speak|chat)\b.*\b(person|human|someone|agent|staff|officer|representative)\b|\b(real|live) (person|agent|human)\b|(التحدث|اتحدث|نتحدث|التكلم|اتكلم|نتكلم|اكلم|نكلم|التواصل|اتواصل|نتواصل|الحديث|تحدث|كلم)\S* (مع|الي|ل)\s?(ال)?(موظف|شخص|انسان|احد)|(اريد|نريد|ابغي|ابي|ممكن) (ال)?(موظف|شخص حقيقي)(?!\S)/;
+  const TALK_RE = /\b(talk|speak|chat)\b.*\b(person|human|someone|agent|staff|officer|representative)\b|\b(person|human|someone|agent|staff|representative)\b.*\b(talk|speak|chat|call)\b|\b(need|want|give me|connect me( to| with)?) (a |an |to a |to an )?(real )?(person|human|agent|representative)\b|\b(real|live) (person|agent|human)\b|(التحدث|اتحدث|نتحدث|التكلم|اتكلم|نتكلم|اكلم|نكلم|التواصل|اتواصل|نتواصل|الحديث|تحدث|كلم)\S* (مع|الي|ل)\s?(ال)?(موظف|شخص|انسان|احد)|(اريد|نريد|ابغي|ابي|ممكن) (ال)?(موظف|شخص حقيقي)(?!\S)/;
   const LIVE_RE = /\bstatus of (my|our|the) (application|file|request|account)|\b(application|file) status\b|\b(did|have) you (get|got|receive|received) (my|our|the) (documents|docs|papers|file|application)|\b(i|we) (have )?(sent|submitted|uploaded) (my|our|the) (documents|docs|papers|application|file)|\btrack (my|our) application|\bwhere is (my|our) application|حاله (ال)?طلب|هل وصلت(كم)? (ال)?مستندات|هل استلمتم|ارسلت (ال)?مستندات|ارسلنا (ال)?مستندات|اين وصل (ال)?طلب/;
   const BANK_RE = /\b(we are|we're|i am|i'm|our (company|business|firm) is|we run|we operate) an? (\w+ ){0,2}(bank|insurer|reinsurer|insurance (company|firm|provider|business))\b(?! (loan|account|statement|statements|transfer|card|guarantee))|\binsurance compan(y|ies)\b|\b(re)?insurers?\b|نحن (بنك|مصرف)|شركه (ال)?تامين|شركات (ال)?تامين|بنك تجاري/;
   const CHARGE_ONLY_RE = /\bcharges?\b/g;
@@ -263,13 +271,13 @@ window.GhafChat = (function () {
   const EXTRA_PRICE_RE = /\b(discounts?|free|interest|promotions?|offers?)\b|\b\d+ ?(%|percent) off\b|(?:^|\s)(?:ال)?(?:خصم|مجاني|فائده|عرض)(?=\s|$|[؟،.!?])/;
   const DOC_ACCEPT_RE = /\b(will|would|do|can|could) you accept\b|\bis (it|this|that|mine|ours) (still )?(ok|okay|fine|valid|acceptable|enough|good enough)\b|\bacceptable\b|\baccepted\b|\bvalid\b|هل تقبلون|هل يقبل|هل يقبلون|صالح|مقبول/;
   const SANCTIONS_RE = /sanction\w*|\bscreen(ing)?\b|black ?list\w*|watch ?list|\bofac\b|عقوبات|القائمه السوداء|قائمه سوداء/;
-  const TIMELINE_RE = /\b72\b|\bhow (long|fast|quick(ly)?|soon)\b|\btime ?line\b|\btime ?frame\b|\bguarantee\w*|\bturnaround\b|كم يستغرق|كم من الوقت|المده|ضمان|تضمن/;
+  const TIMELINE_RE = /\b72\b|\bhow (long|fast|quick(ly)?|soon)\b|\bhow (much|many) (time|days?|weeks?|hours?)\b|\bwhen (will|can) (i|we) (get|have|open)\b|\btime ?line\b|\btime ?frame\b|\bguarantee\w*|\bturnaround\b|كم يستغرق|كم من الوقت|المده|ضمان|تضمن/;
   const TIMELINE_STRONG_RE = /\b72\b|\bguarantee\w*|ضمان|تضمن|open (an |the |a |our )?account/;
   const FREE_ZONE_RE = /free ?zones?|freezone|\bfz(e|co|c|-?llc)?\b|المنطقه الحره|منطقه حره|المناطق الحره/;
   const PERSONAL_RE = /\b(personal|individual|private) (bank )?accounts?\b|\bfor (myself|me personally|an individual|individuals)\b|\bas an individual\b|حساب شخصي|حساب فردي|حساب خاص/;
   const LEGAL_RE = /\b(is|are) (it|this|that|these|we|they) legal\b|\blegal advice\b|\blegally\b|loophole|work ?around|get around|bypass|circumvent|\banyway\b|\bregardless\b|licen[cs]es? (is |are )?pending|pending licen[cs]e|قانوني|ثغره|تحايل|الالتفاف/;
   const STARTUP_RE = /start-?ups?\b|\bnew(ly)? (formed |registered |incorporated )?(company|business|firm)\b|\bjust (started|registered|incorporated|opened)\b|\bone[- ](person|man|woman)\b|\bsole (owner|proprietor\w*|trader)\b|\bsmall (company|business|firm)\b|شركه ناشئه|ناشئه|شركه جديده|شركه صغيره|شخص واحد/;
-  const DOCS_Q_RE = /\b(what|which) (documents|docs|papers)\b|\bdocuments? (do|should|must) (i|we)\b|\bdocuments? (needed|required)\b|ما المستندات|المستندات المطلوبه|ما الوثائق|الاوراق المطلوبه|ما هي المستندات/;
+  const DOCS_Q_RE = /\b(what|which) (documents?|docs?|papers?)\b|\b(documents?|docs?|papers?) (need|needed|required|to (give|send|submit|bring)|(do|should|must) (i|we|you) (give|send|submit|bring|need))\b|\b(what|which) (do )?(i|we) (need|give|send|submit|bring)( to (open|give|send|submit))?\b|\bneed (what|which) (documents?|docs?|papers?)\b|\bdocuments? (do|should|must) (i|we)\b|\bdocuments? (needed|required)\b|ما المستندات|المستندات المطلوبه|ما الوثائق|الاوراق المطلوبه|ما هي المستندات/;
   const DEMONYMS = "afghan|albanian|algerian|american|bahraini|bangladeshi|british|canadian|chinese|egyptian|emirati|filipino|french|german|indian|indonesian|iranian|iraqi|italian|jordanian|kenyan|korean|kuwaiti|lebanese|libyan|malaysian|moroccan|nigerian|north korean|omani|pakistani|palestinian|qatari|russian|somali|sri lankan|sudanese|syrian|turkish|ukrainian|yemeni";
   const NATIONALITY_RE = new RegExp(`\\b(${DEMONYMS})s?\\b|\\bnationalit\\w*|\\bcitizen(s|ship)?\\b|passport holders?|\\bowners? (is|are) from\\b|\\bowners? (live|lives|living|reside\\w*|(is|are) (not |living |based |located |resident )?(in|outside|abroad|overseas)|(do|does) not live|don ?t live|doesn ?t live)\\b|\\b(live|living|reside\\w*|based|resident) (abroad|overseas|outside)\\b|\\bnon ?residents?\\b|(ملاك|مالك|المالك|الملاك|المالكون|المالكين|مالكو|مالكي)\\S*(\\s\\S+){0,3}\\s(خارج|بالخارج|يقيم|يعيش|مقيم|ليسوا|ليس)|(يقيم|يعيش)\\S*\\s(الملاك|المالكون|المالك|المالكين)|جنسي|مواطن|(^|\\s)(ملاك|مالك|المالك|الملاك|مالكو|مالكي)(\\s\\S+){0,2}\\sمن\\s|(^|\\s)(باكستان|هند|ايران|روس|سور|لبنان|امارات|سعود|مصر|اردن|كويت|بريطان|امريك|صين|عراق|يمن|قطر|بحرين|عمان|افغان)ي(ه|ون|ين)?(\\s|$)`);
 
@@ -379,12 +387,12 @@ window.GhafChat = (function () {
       return reply;
     }
     // Small talk: the whole message is a greeting or thanks, so there is nothing to look up.
-    if (GREETING_RE.test(plain)) return { text: GREETING[lang] };
+    if (GREETING_RE.test(plain) || HELP_RE.test(plain)) return { text: GREETING[lang] };
     if (/^(thanks|thank you|thank u|thx|ty|cheers|شكرا|شكرا لك|شكرا جزيلا)( (so much|a lot))?$/.test(plain))
       return { text: L(lang, "You're welcome. Ask me anything else about opening a Ghaf Bank business account.", "على الرحب والسعة. يمكن طرح أي سؤال آخر عن فتح حساب أعمال لدى بنك غاف.") };
 
     // 2. Table lookup first: every country (with its role), countries not in the table, one industry, accounts, documents.
-    const docs = findDocuments(raw, items);
+    const docs = findDocuments(`${raw}\n${q}`, items); // also the typo-corrected text ("bank statment", "my licence")
     const tables = { industries: items.filter((i) => i.kind === "industry").map((i) => i.row), documents: items.filter((i) => i.kind === "document").map((i) => i.row) };
     const ind = R().matchIndustryText(question, tables);
     const indItem = ind ? items.find((i) => i.kind === "industry" && i.key === ind.row.industry) : undefined;
@@ -451,7 +459,7 @@ window.GhafChat = (function () {
       const list = R().documentsFor(tables, c, lang);
       const src = "document_rules: document_type, who_sends";
       const special = c.financial || c.fund || c.higherRisk;
-      return join([...policy, ...indParts.filter((p) => !p.handover), { rank: 3, text: special
+      return join([...policy, ...countryParts.filter((p) => !p.handover), ...indParts.filter((p) => !p.handover), { rank: 3, text: special
         ? L(lang, `Documents to send in this case: ${list.join("; ")}. Bank statements (if the business holds a bank account) and a certificate of good standing (if incorporated outside the UAE) may also apply (${src}).`,
           `المستندات المطلوبة في هذه الحالة: ${list.join("؛ ")}. قد تُطلب أيضًا كشوف الحساب المصرفي (إذا كان لدى الشركة حساب مصرفي) وشهادة حسن السيرة (إذا كانت مؤسسة خارج الإمارات) (${src}).`)
         : L(lang, `Every applicant sends: ${list.join("; ")}. Other documents depend on the business; the pre-check form lists them (${src}).`,
@@ -459,7 +467,7 @@ window.GhafChat = (function () {
     }
     // "charges" alone is a price question only when no country or industry is named ("our supplier in Iran charges us").
     const extraPrice = EXTRA_PRICE_RE.test(raw);
-    const price = extraPrice || q.split(" ").includes("__price") || /\bhow much\b|كم يكلف|كم سعر/.test(raw);
+    const price = extraPrice || q.split(" ").includes("__price") || /\bhow much\b(?! (time|days?|weeks?|hours?|long|documents?|papers?))|كم يكلف|كم سعر/.test(raw);
     const chargeOnly = !extraPrice && price && !normalize(question.replace(CHARGE_ONLY_RE, " ")).split(" ").includes("__price");
     if (price && !(chargeOnly && named))
       return withPolicy(FIXED.price[lang], L(lang, "Relationship manager", "مدير العلاقة"), { en: "Question about prices, fees or minimum balance", ar: "سؤال عن الأسعار أو الرسوم أو الحد الأدنى للرصيد" });
