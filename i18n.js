@@ -274,5 +274,49 @@ window.GhafI18n = (function () {
   // Translated label for a table value; falls back to the table value.
   const tr = (map, value, lang) => (lang === "ar" ? map[value] || value : value);
 
-  return { ui, opening, welcome, appText, page, draftText, statusAr, outcomeAr, CHAT_OPENING, accountAr, industryAr, documentAr, validConditionAr, businessTypeAr, regulatorAr, tr };
+
+  // Tip "errors explain the fix": each field says what is wrong and how to fix it.
+  const fieldErr = {
+    en: {
+      incorporation: "Choose a country from the list.", linked: "Choose countries from the list.",
+      industry: "Choose an industry from the list.", otherIndustry: "Describe the industry in at least 3 letters, e.g. General trading.",
+      businessType: "Choose a business type from the list.", accounts: "Choose accounts from the list.",
+      amount: "Numbers only, without commas or AED, e.g. 450000.", regulator: "Choose a regulator from the list.",
+      license: "Letters, numbers and hyphens only, e.g. DED-784512.", docType: "Choose a document from the list.",
+      issue: "Use a real date (day, month, year).", expiry: "Use a real date that is after the issue date.",
+      name: "Type your name (up to 100 characters).", email: "Type an email address like name@company.com.",
+    },
+    ar: {
+      incorporation: "اختر دولة من القائمة.", linked: "اختر الدول من القائمة.",
+      industry: "اختر قطاعًا من القائمة.", otherIndustry: "صف القطاع بثلاثة أحرف على الأقل، مثل: التجارة العامة.",
+      businessType: "اختر نوع الشركة من القائمة.", accounts: "اختر الحسابات من القائمة.",
+      amount: "أرقام فقط، دون فواصل أو «درهم»، مثل: 450000.", regulator: "اختر الجهة الرقابية من القائمة.",
+      license: "أحرف وأرقام وشرطات فقط، مثل: DED-784512.", docType: "اختر مستندًا من القائمة.",
+      issue: "استخدم تاريخًا صحيحًا (اليوم والشهر والسنة).", expiry: "استخدم تاريخًا صحيحًا بعد تاريخ الإصدار.",
+      name: "اكتب اسمك (حتى 100 حرف).", email: "اكتب بريدًا إلكترونيًا مثل name@company.com.",
+    },
+  };
+  // Tip "empty states teach": say why it is empty and what to do.
+  const emptyText = {
+    en: {
+      results: "No pre-check results yet. Each time someone presses Check on the pre-check page, the result appears here.",
+      tickets: "No tickets yet. When a visitor presses Talk to a person, in the chat or on a result, the ticket appears here.",
+      filtered: "Nothing for this filter.", showAll: "Show all",
+      activity: "No activity yet. Chat questions, tickets, decisions and AI drafts appear here as they happen.",
+      requests: "You have no requests yet. If the chat cannot answer, press Talk to a person: your question and the staff reply appear here.",
+    },
+    ar: {
+      results: "لا توجد نتائج تحقق مبدئي بعد. تظهر النتيجة هنا كلما ضغط أحدهم «تحقق» في صفحة التحقق المبدئي.",
+      tickets: "لا توجد طلبات بعد. عندما يضغط زائر «التحدث إلى موظف» في المحادثة أو في النتيجة، يظهر الطلب هنا.",
+      filtered: "لا شيء لهذه التصفية.", showAll: "عرض الكل",
+      activity: "لا يوجد نشاط بعد. تظهر هنا أسئلة المحادثة والطلبات والقرارات ومسودات الذكاء الاصطناعي عند حدوثها.",
+      requests: "لا توجد لديك طلبات بعد. إذا لم تستطع المحادثة الإجابة، اضغط «التحدث إلى موظف»: يظهر سؤالك ورد الموظف هنا.",
+    },
+  };
+  // Tip "separate destructive actions" and "explain disabled buttons".
+  const confirmText = {
+    en: { clearAsk: "Clear the whole conversation?", clearYes: "Clear", clearNo: "Keep it", sendHint: "Type your question to send it." },
+    ar: { clearAsk: "مسح المحادثة كلها؟", clearYes: "مسح", clearNo: "الإبقاء عليها", sendHint: "اكتب سؤالك لإرساله." },
+  };
+  return { ui, opening, fieldErr, emptyText, confirmText, welcome, appText, page, draftText, statusAr, outcomeAr, CHAT_OPENING, accountAr, industryAr, documentAr, validConditionAr, businessTypeAr, regulatorAr, tr };
 })();

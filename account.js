@@ -26,7 +26,7 @@
       h("span", { class: "chip-src", dir: "auto" }, chip), h("h2", {}, title), h("p", {}, text), btn);
     const list = state.error ? h("p", { class: "list-msg err", role: "alert" }, p.loadFail)
       : !state.tickets ? h("p", { class: "list-msg", role: "status" }, u.loading)
-      : !state.tickets.length ? h("p", { class: "list-msg" }, p.noRequests)
+      : !state.tickets.length ? h("p", { class: "list-msg" }, I.emptyText[L()].requests)
       : h("ul", { class: "req-list" }, state.tickets.map((t) => h("li", {},
           h("div", { class: "req-row" },
             h("p", {}, h("b", { dir: "ltr", style: "margin-inline-end:.5rem" }, `#${t.id}`), t.question),

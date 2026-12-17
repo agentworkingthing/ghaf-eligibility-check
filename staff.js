@@ -77,13 +77,21 @@
     catch (e) { if (e.status === 401) return location.replace("login.html?role=employee"); state.err.tickets = true; }
   }
 
+  // Empty lists say why they are empty and what to do (with a way out when a filter hides everything).
+  function emptyState(kind) {
+    const e = I.emptyText[L()];
+    if (state.who) return h("p", { class: "dim empty" }, `${e.filtered} `,
+      h("button", { type: "button", class: "link", onclick: () => { state.who = ""; draw(); } }, e.showAll));
+    return h("p", { class: "dim empty" }, e[kind]);
+  }
+
   // ---------- Results ----------
   function resultsView() {
     const a = I.appText[L()];
     if (state.err.results) return h("p", { class: "err", role: "alert" }, d().loadError);
     if (!state.results) return h("p", { class: "dim", role: "status" }, I.ui[L()].loading);
     const rows = state.results.filter((r) => matchWho(r.who_decides, state.who));
-    if (!rows.length) return h("p", { class: "dim" }, a.empty);
+    if (!rows.length) return emptyState("results");
     const latest = (id) => state.decisions.find((x) => x.precheck_result_id === id);
     const body = [];
     for (const r of rows) {
@@ -132,7 +140,7 @@
     if (!state.tickets) return h("p", { class: "dim", role: "status" }, I.ui[L()].loading);
     const rank = { Open: 0, "In progress": 1, Resolved: 2 };
     const list = state.tickets.filter((t) => matchWho(t.who_decides, state.who)).sort((x, y) => (rank[x.status] ?? 3) - (rank[y.status] ?? 3));
-    if (!list.length) return h("p", { class: "dim" }, a.empty);
+    if (!list.length) return emptyState("tickets");
     return h("div", { class: "stack" }, list.map((t) => {
       const msg = h("span", { role: "status" });
       const flash = (ok) => { msg.className = ok ? "saved-msg" : "fail-msg"; msg.textContent = ok ? a.saved : d().actFail; if (ok) setTimeout(() => { msg.textContent = ""; }, 1500); };

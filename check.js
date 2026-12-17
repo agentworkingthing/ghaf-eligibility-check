@@ -29,7 +29,7 @@
   // ---------- Form ----------
   function fieldWrap(key, label, control, { full = false, note = null } = {}) {
     const u = I.ui[L()];
-    const err = h("p", { class: "err", id: `${ID[key]}-err`, role: "alert", hidden: !state.errors[key] }, u.invalid);
+    const err = h("p", { class: "err", id: `${ID[key]}-err`, role: "alert", hidden: !state.errors[key] }, I.fieldErr[L()][key] || u.invalid);
     return h("div", { class: `field${full ? " full" : ""}`, "data-key": key },
       h("label", { for: ID[key] }, label), control, note, err);
   }
@@ -80,7 +80,7 @@
     const amtNote = h("p", { class: "hint", dir: "ltr" }, f.amount ? `AED ${Number(f.amount).toLocaleString("en-US")}` : "");
     const amt = h("input", { id: "amt", class: "in", inputmode: "numeric", dir: "ltr", maxlength: "15", value: f.amount, ...ariaErr("amount"),
       oninput: (e) => { const v = toLatin(e.target.value).replace(/[^0-9]/g, ""); e.target.value = v; f.amount = v; amtNote.textContent = v ? `AED ${Number(v).toLocaleString("en-US")}` : ""; changed("amount"); } });
-    const accErr = h("p", { class: "err", id: "acc-err", role: "alert", hidden: !state.errors.accounts }, u.invalid);
+    const accErr = h("p", { class: "err", id: "acc-err", role: "alert", hidden: !state.errors.accounts }, I.fieldErr[L()].accounts);
     const accounts = h("fieldset", { class: "field full", id: "acc", "data-key": "accounts", ...(state.errors.accounts ? { "aria-describedby": "acc-err" } : {}) },
       h("legend", {}, u.account),
       h("div", { class: "tiles" }, data.accounts.map((a) => h("label", { class: "tick" },

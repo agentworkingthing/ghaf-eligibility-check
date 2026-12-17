@@ -108,11 +108,13 @@ window.Ghaf = (function () {
     const name = h("input", { id: "tn", class: "in", maxlength: "100", autocomplete: "name", value: prefill.name });
     const email = h("input", { id: "te", class: "in", type: "email", dir: "ltr", maxlength: "200", autocomplete: "email", value: prefill.email });
     const q = h("textarea", { id: "tq", class: "in", rows: "4", maxlength: "1000" });
-    const nameErr = h("p", { class: "err", id: "tn-err", hidden: true }, u.invalid);
-    const emailErr = h("p", { class: "err", id: "te-err", hidden: true }, u.invalid);
+    const nameErr = h("p", { class: "err", id: "tn-err", hidden: true }, I.fieldErr[lang].name);
+    const emailErr = h("p", { class: "err", id: "te-err", hidden: true }, I.fieldErr[lang].email);
+    const sendHint = h("p", { class: "hint", id: "tq-hint" }, I.confirmText[lang].sendHint);
     const alert = h("p", { class: "err", role: "alert" });
     const send = h("button", { type: "submit", class: "btn btn-primary btn-sm", disabled: true }, a.send);
-    q.addEventListener("input", () => { send.disabled = !q.value.trim(); });
+    q.addEventListener("input", () => { send.disabled = !q.value.trim(); sendHint.hidden = !send.disabled; });
+    send.setAttribute("aria-describedby", "tq-hint");
     const close = () => dlg.close();
     const form = h("form", { novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
@@ -142,7 +144,7 @@ window.Ghaf = (function () {
       ctx && ctx.why ? h("p", { class: "ctx" }, `${ctx.who}: ${ctx.why}`) : null,
       h("div", { class: "field" }, h("label", { for: "tn" }, a.name), name, nameErr),
       h("div", { class: "field" }, h("label", { for: "te" }, a.emailLabel), email, emailErr),
-      h("div", { class: "field" }, h("label", { for: "tq" }, a.question), q),
+      h("div", { class: "field" }, h("label", { for: "tq" }, a.question), q, sendHint),
       h("p", { class: "hint" }, a.ticketNote), alert,
       h("div", { class: "dlg-actions" }, send, h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: close }, a.cancel)));
     dlg.setAttribute("dir", lang === "ar" ? "rtl" : "ltr");
@@ -250,8 +252,13 @@ window.Ghaf = (function () {
       h("form", { class: "chat-form", onsubmit: (e) => { e.preventDefault(); const v = input.value; input.value = ""; ask(v); } },
         input, h("button", { type: "submit", class: "btn btn-primary btn-sm" }, p.send)),
       h("div", { class: "chat-foot" }, h("span", {}, p.noPersonal),
-        h("span", {}, h("button", { type: "button", class: "link", onclick: () => { chat.msgs = null; chat.seen = 0; drawChat(); focusInput(); } }, p.clear), " · ",
-          h("button", { type: "button", class: "link", onclick: () => openTalk(null) }, u.talk)))) : null;
+        h("button", { type: "button", class: "link", onclick: () => openTalk(null) }, u.talk)),
+      // Clearing wipes the conversation, so it sits apart and asks first.
+      h("div", { class: "chat-clear" }, chat.confirmClear
+        ? [h("span", { role: "alert" }, I.confirmText[lang].clearAsk),
+           h("button", { type: "button", class: "link danger", onclick: () => { chat.msgs = null; chat.seen = 0; chat.confirmClear = false; drawChat(); focusInput(); } }, I.confirmText[lang].clearYes),
+           h("button", { type: "button", class: "link", onclick: () => { chat.confirmClear = false; drawChat(); focusInput(); } }, I.confirmText[lang].clearNo)]
+        : h("button", { type: "button", class: "link quiet", onclick: () => { chat.confirmClear = true; drawChat(); } }, p.clear))) : null;
     const hint = showHint ? h("div", { class: `chat-hint${enterHint ? " enter" : ""}` },
       h("button", { type: "button", class: "open", onclick: () => { chat.open = true; chat.hint = false; drawChat(); focusInput(); } }, p.openChat),
       h("button", { type: "button", class: "x-btn", "aria-label": p.close, onclick: () => { chat.hint = false; drawChat(); } }, "×")) : null;

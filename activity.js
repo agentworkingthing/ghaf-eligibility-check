@@ -42,7 +42,7 @@
     const lab = (map, k) => (map[k] ? map[k][L()] : k);
     const body = state.error ? h("p", { class: "err", role: "alert" }, T[L()].loadError)
       : !state.rows ? h("p", { class: "dim", role: "status" }, I.ui[L()].loading)
-      : !state.rows.length ? h("p", { class: "dim" }, I.appText[L()].empty)
+      : !state.rows.length ? h("p", { class: "dim empty" }, I.emptyText[L()].activity)
       : h("div", { class: "card table-wrap" }, h("table", { class: "t wide" },
           h("thead", {}, h("tr", {}, heads.map((x) => h("th", { scope: "col" }, x)))),
           h("tbody", {}, state.rows.map((r) => h("tr", { class: "row" },

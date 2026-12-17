@@ -452,3 +452,10 @@ dialog.dlg[open]::backdrop { animation: fade 220ms ease; }
   .head-end { gap: .4rem; }
   .toggles { gap: .35rem; }
 }
+
+/* Chat: clearing sits apart from "Talk to a person" and asks first */
+.chat-clear { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: 0 .9rem .7rem; font-size: .76rem; color: var(--dim); }
+.chat-clear .link.quiet { color: var(--faint); }
+.chat-clear .link.danger { color: #e8907a; font-weight: 600; }
+:root[data-theme="light"] .chat-clear .link.danger { color: #b0412a; }
+.empty { max-width: 60ch; line-height: 1.6; }
